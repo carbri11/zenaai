@@ -373,16 +373,18 @@
     // 생각 모드: 'auto' = 코딩 질문일 때만 생각 / 'on' = 항상 생각 / 'off' = 절대 생각하지 않음
     let thinkMode = 'auto';
     try { const v = localStorage.getItem('zena_think2'); if (v === 'on' || v === 'off' || v === 'auto') thinkMode = v; } catch {}
-    const thinking = () => thinkMode === 'on' || (thinkMode === 'auto' && codeMode);
+    let noThinkNow = false;   // 생각이 너무 길어져서 이번 질문만 생각 없이 다시 답하는 중
+    const THINK_MAX_MS = 900000;      // 생각만 15분 넘게 하면 중단하고 바로 답하게 해요 (사실상 무제한)
+    const thinking = () => !noThinkNow && (thinkMode === 'on' || (thinkMode === 'auto' && codeMode));
     const THINK_SAMPLING = { temperature: 0.6, top_p: 0.95, top_k: 20, repeat_penalty: 1.0 };
     const CONTINUE_PROMPT = '앞의 답변을 끊긴 부분부터 바로 이어서 작성해 줘. 중복은 피하고 이어서만 써.';
     // 서버(llama-server)의 실제 컨텍스트 길이는 /props 로 읽어서 맞춰요. 못 읽으면 가장 작은 값(4096)을 써요.
     // 한글은 토큰을 많이 쓰기 때문에 글자당 1.2토큰으로 넉넉히(보수적으로) 계산해요.
     const CTX_FALLBACK = 4096;
     // 한 번에 쓸 수 있는 답변 길이: 컨텍스트가 크면 늘려서 긴 코드가 중간에 잘리지 않게 해요
-    const maxOut = () => thinking()
-      ? (ctxTokens >= 12000 ? 6144 : ctxTokens >= 8000 ? 4096 : 2048)       // 생각 모드는 추론에도 토큰을 써요
-      : (ctxTokens >= 12000 ? 3072 : ctxTokens >= 8000 ? 2048 : 1024);
+    // 답변 길이는 제한하지 않고(서버 컨텍스트가 찰 때까지), 대신 입력 쪽에서 답변 자리를 넉넉히 비워둬요
+    const outLimit = () => Math.max(2048, ctxTokens);
+    const maxOut = () => Math.max(1024, Math.floor(ctxTokens * (thinking() ? 0.5 : 0.4)));   // 입력 예산 계산용 '답변 자리'
     const SAFETY_TOKENS = 400;      // 계산 오차 여유분
     const SUMMARIZE_AT = 0.8;       // 입력 예산의 이 비율을 넘으면 앞부분을 요약해서 저장
     const TAIL_FRAC = 0.3;          // 요약한 뒤에도 최근 대화를 이 비율만큼은 원문 그대로 남겨요
@@ -1508,7 +1510,7 @@
         method: 'POST',
         headers,
         signal: ctl.signal,
-        body: JSON.stringify({ messages: payloadMsgs, stream: true, max_tokens: maxOut(), chat_template_kwargs: { enable_thinking: thinking() }, ...(thinking() ? THINK_SAMPLING : {}) }),
+        body: JSON.stringify({ messages: payloadMsgs, stream: true, max_tokens: outLimit(), chat_template_kwargs: { enable_thinking: thinking() }, ...(thinking() ? THINK_SAMPLING : {}) }),
       });
       if (!res.ok) {
         let body = '';
@@ -1528,6 +1530,9 @@
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = '', segTokens = 0, sawEnd = false, cut = false;
+      const segStart = Date.now();
+      const thinkCap = Math.floor(ctxTokens * 0.55);   // 생각이 컨텍스트의 절반을 넘기면 답할 자리가 없으니 그때만 중단
+      let rtok = 0, capHit = false;
       lastData = Date.now();
 
       // 글자가 오다가 한참 아무것도 안 오면(연결이 조용히 끊김) 요청을 끊고 이어쓰기로 넘어가요
@@ -1536,6 +1541,7 @@
       }, 5000);
 
       const handleLine = (line) => {
+        if (capHit) return;
         const t = line.trim();
         if (!t.startsWith('data:')) return;
         const d = t.slice(5).trim();
@@ -1544,7 +1550,11 @@
         let j;
         try { j = JSON.parse(d); } catch { return; }
         const ch = j.choices?.[0];
-        if (ch?.delta?.reasoning_content && !turn.gotToken) turn.thinking = true;
+        if (ch?.delta?.reasoning_content && !turn.gotToken) {
+          turn.thinking = true;
+          turn.rtok = ++rtok;       // 서버는 토큰마다 한 조각씩 보내요
+          if (!capHit && (rtok > thinkCap || Date.now() - segStart > THINK_MAX_MS)) { capHit = true; ctl?.abort(); }
+        }
         if (ch?.delta?.content) {
           segTokens++;
           if (!turn.gotToken) {
@@ -1562,7 +1572,7 @@
 
       try {
         while (true) {
-          const { done, value } = await reader.read();
+          const { done, value } = await reader.read();   // 생각이 너무 길면 위에서 abort → 여기서 예외가 나요
           if (done) break;
           lastData = Date.now();
           buf += dec.decode(value, { stream: true });
@@ -1571,10 +1581,14 @@
           for (const line of lines) handleLine(line);
         }
         if (buf.trim()) handleLine(buf);
+      } catch (readErr) {
+        if (!capHit) throw readErr;
       } finally {
         clearInterval(watchdog);
       }
 
+      if (capHit) return 'thinkcap';
+      if (cut && !aiMsg.text.trim() && rtok > 0) return 'thinkcap';   // 생각하다가 토큰을 다 써서 답이 없음
       if (cut) return 'cut';
       if (!sawEnd) {
         if (!aiMsg.text.trim()) throw new TypeError('연결이 끊겼어요');
@@ -1661,7 +1675,8 @@
       scrollChatToBottom(true);
 
       const startT = Date.now();
-      const turn = { gotToken: false, thinking: false };
+      const turn = { gotToken: false, thinking: false, rtok: 0 };
+      noThinkNow = false;
       // 이번 질문이 코딩 관련이거나, 직전 답변에 코드가 있었던 이어지는 질문이면 코드 모드
       codeMode = CODE_HINT.test(text) || (text.length < 80 && /```/.test(messages.slice(-4, -2).map((m) => m.text || '').join('')));
       let titleJob = null;
@@ -1671,7 +1686,7 @@
         try {
           if (turn.gotToken || !live) return;
           const s = Math.floor((Date.now() - startT) / 1000);
-          live.txt.textContent = (turn.searching ? '🌐 웹 검색 중' : turn.judging ? '🔎 검색이 필요한지 확인 중' : turn.compacting ? '🧠 대화 요약 정리 중' : turn.thinking ? '모델이 추론 중' : '응답 대기 중') + ` · ${s}초`
+          live.txt.textContent = (turn.searching ? '🌐 웹 검색 중' : turn.judging ? '🔎 검색이 필요한지 확인 중' : turn.compacting ? '🧠 대화 요약 정리 중' : turn.thinking ? `모델이 추론 중 (${turn.rtok}토큰)` : '응답 대기 중') + ` · ${s}초`
             + (s >= 20 ? '\n모델 첫 응답 준비 중이에요. 잠시만 기다려 주세요.' : '');
         } catch {}
       }, 500);
@@ -1754,6 +1769,12 @@
             }
           }
 
+          if (!userAborted && result === 'thinkcap' && !aiMsg.text.trim() && !noThinkNow) {
+            noThinkNow = true;                          // 생각이 너무 길어짐 → 생각 없이 바로 답하게 다시 요청
+            turn.thinking = false; turn.rtok = 0;
+            showToast('🧠 생각이 너무 길어져서, 생각 없이 바로 답할게요.');
+            continue;
+          }
           if (!userAborted && aiMsg.text.trim() && (result === 'cut' || result === 'dropped') && continueCount < MAX_AUTO_CONTINUES) {
             continueCount += 1;
             continue;
@@ -1788,6 +1809,7 @@
           }
         }
       } finally {
+        noThinkNow = false;
         delete userMsg.ctxExtra;
         clearInterval(timer);
         live = null;
