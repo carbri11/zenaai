@@ -409,6 +409,7 @@
         <button id="btn-stop-server" class="btn-stop-server" type="button" style="display:none">서버 끄기</button>
         <button id="btn-view-log" class="btn-log" type="button" style="display:none">로그 보기</button>
         <button id="btn-open-pkg" class="btn-log" type="button" style="display:none">IPA/APK 관리</button>
+        <button id="btn-header-download" class="btn-log" type="button" style="display:none">다운로드</button>
       </div>
     </div>
 
@@ -534,6 +535,29 @@
     </div>
   </div>
 
+  <div id="dl-modal" class="log-modal" role="dialog" aria-modal="true" aria-label="출력 파일 다운로드" hidden>
+    <div class="pkg-panel" style="max-width:680px;">
+      <div class="log-head">
+        <strong>출력 파일 다운로드 (/tmp/pkg_jobs/out)</strong>
+        <span id="dl-status" class="log-state"></span>
+        <button id="dl-close" class="btn-outline" type="button">닫기</button>
+      </div>
+      <div class="pkg-body">
+        <div class="pkg-row">
+          <input id="dl-name-input" type="text" class="pkg-input" style="flex:1;" placeholder="파일명 입력 (예: output.ipa)" />
+          <button id="dl-direct-btn" type="button" class="btn-primary pkg-btn-sm">바로 받기</button>
+          <button id="dl-refresh-btn" type="button" class="btn-outline pkg-btn-sm">목록 새로고침</button>
+        </div>
+        <table class="pkg-table">
+          <thead>
+            <tr><th>파일명</th><th>용량</th><th>다운로드</th></tr>
+          </thead>
+          <tbody id="dl-file-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <div id="img-lightbox" class="img-lightbox" role="dialog" aria-modal="true" aria-label="이미지 확대 보기">
     <button id="img-lightbox-close" class="img-lightbox-close" type="button" title="닫기">×</button>
     <div class="img-lightbox-inner">
@@ -614,6 +638,7 @@
     const stopBtn = $('btn-stop-server');
     const logBtn = $('btn-view-log');
     const pkgBtn = $('btn-open-pkg');
+    const headerDlBtn = $('btn-header-download');
     const plusBtn = $('plus-btn');
     const plusMenu = $('plus-menu');
     const scrollBottomBtn = $('scroll-bottom-btn');
@@ -773,7 +798,9 @@
       const transitioning = isStopping()
         || (!server.online && (['PROVISIONING', 'STAGING', 'STOPPING', 'SUSPENDING'].includes(vm.status) || vmBooting()));
       logBtn.style.display = (canUseChat() && vm.canStart && transitioning) ? '' : 'none';
-      pkgBtn.style.display = (canUseChat() && server.online && !!server.url) ? '' : 'none';
+      const pkgReady = canUseChat() && server.online && !!server.url;
+      pkgBtn.style.display = pkgReady ? '' : 'none';
+      headerDlBtn.style.display = pkgReady ? '' : 'none';
     }
 
     function refreshStatusLabel() {
@@ -814,7 +841,7 @@
       refreshStatusLabel();
     }
 
-    // ---- 패키지 관리 모달 & IPA 전용 모드 ----
+    // ---- 패키지 관리 모달, 다운로드 모달 & IPA 전용 모드 ----
     const pkgModal = $('pkg-modal');
     const pkgTargetLabel = $('pkg-target-label');
     const pkgFileInput = $('pkg-file-input');
@@ -825,6 +852,10 @@
     const pkgPathInput = $('pkg-path-input');
     const pkgFilterInput = $('pkg-filter-input');
     const pkgInspectOut = $('pkg-inspect-out');
+    const dlModal = $('dl-modal');
+    const dlStatus = $('dl-status');
+    const dlNameInput = $('dl-name-input');
+    const dlFileRows = $('dl-file-rows');
     let pkgUploading = false;
 
     function pkgBaseUrl() {
@@ -836,6 +867,87 @@
       if (server.api_key) h['Authorization'] = `Bearer ${server.api_key}`;
       return h;
     }
+
+    function triggerOutDownload(fileName) {
+      const base = pkgBaseUrl();
+      const clean = String(fileName || '').trim().split('/').pop();
+      if (!base) {
+        showToast('AI 서버 주소를 확인할 수 없어요.');
+        return;
+      }
+      if (!clean) {
+        showToast('다운로드할 파일명을 입력하거나 선택해 주세요.');
+        return;
+      }
+      const url = `${base}/pkg/download/out/${encodeURIComponent(clean)}`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = clean;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast(`다운로드 요청: ${clean}`);
+    }
+
+    async function loadOutDownloadList() {
+      const base = pkgBaseUrl();
+      if (!base) {
+        dlStatus.textContent = '서버 오프라인';
+        dlFileRows.innerHTML = '<tr><td colspan="3">AI 서버가 온라인일 때 목록을 불러올 수 있어요.</td></tr>';
+        return;
+      }
+      dlStatus.textContent = '불러오는 중...';
+      try {
+        const res = await fetch(`${base}/pkg/files`, { headers: pkgHeaders() });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const outFiles = (Array.isArray(data.files) ? data.files : []).filter((f) => f.area === 'out');
+        dlStatus.textContent = `${outFiles.length}개 파일`;
+        dlFileRows.innerHTML = '';
+        if (!outFiles.length) {
+          dlFileRows.innerHTML = '<tr><td colspan="3">out 폴더에 다운로드할 파일이 없습니다.</td></tr>';
+          return;
+        }
+        outFiles.forEach((f) => {
+          const tr = document.createElement('tr');
+          const gb = typeof f.size_gb === 'number' ? `${f.size_gb} GB` : `${f.size_bytes || 0} B`;
+          const tdName = document.createElement('td');
+          tdName.textContent = f.name || '';
+          const tdSize = document.createElement('td');
+          tdSize.textContent = gb;
+          const tdAct = document.createElement('td');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-primary pkg-btn-sm';
+          btn.textContent = '다운로드';
+          btn.addEventListener('click', () => triggerOutDownload(f.name));
+          tdAct.appendChild(btn);
+          tr.append(tdName, tdSize, tdAct);
+          dlFileRows.appendChild(tr);
+        });
+      } catch (err) {
+        dlStatus.textContent = '조회 실패';
+        dlFileRows.innerHTML = `<tr><td colspan="3">목록 조회 실패: ${err.message}</td></tr>`;
+      }
+    }
+
+    function openDlModal() {
+      if (!canUseChat() || !server.online) return;
+      dlModal.hidden = false;
+      loadOutDownloadList();
+    }
+
+    function closeDlModal() {
+      dlModal.hidden = true;
+    }
+
+    headerDlBtn.addEventListener('click', openDlModal);
+    $('dl-close').addEventListener('click', closeDlModal);
+    dlModal.addEventListener('click', (e) => { if (e.target === dlModal) closeDlModal(); });
+    $('dl-refresh-btn').addEventListener('click', loadOutDownloadList);
+    $('dl-direct-btn').addEventListener('click', () => triggerOutDownload(dlNameInput.value));
 
     function closeIpaPicker() {
       ipaPickerBox.hidden = true;
@@ -1005,6 +1117,15 @@
             }
           });
           tdAct.append(pickBtn, delBtn);
+          if (f.area === 'out') {
+            const dlBtn = document.createElement('button');
+            dlBtn.type = 'button';
+            dlBtn.className = 'btn-primary pkg-btn-sm';
+            dlBtn.style.marginLeft = '6px';
+            dlBtn.textContent = '다운로드';
+            dlBtn.addEventListener('click', () => triggerOutDownload(f.name));
+            tdAct.appendChild(dlBtn);
+          }
           pkgFileRows.appendChild(tr);
         });
       } catch (err) {
@@ -1153,6 +1274,7 @@
       if (e.key === 'Escape') {
         if (!logModal.hidden) closeLogs();
         if (!pkgModal.hidden) closePkgModal();
+        if (!dlModal.hidden) closeDlModal();
         if (!ipaPickerBox.hidden) closeIpaPicker();
       }
     });
@@ -2717,6 +2839,7 @@
       openSeq++;
       closeLogs();
       closePkgModal();
+      closeDlModal();
       closeIpaPicker();
       exitIpaMode(true);
       user = nextUser;
