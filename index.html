@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+=<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -567,18 +567,23 @@
   </div>
 
   <script type="module">
-    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    import { createClient } from '[https://esm.sh/@supabase/supabase-js@2](https://esm.sh/@supabase/supabase-js@2)';
 
     const supabase = createClient(
-      'https://vaavajitxupofylpbkxc.supabase.co',
+      '[https://vaavajitxupofylpbkxc.supabase.co](https://vaavajitxupofylpbkxc.supabase.co)',
       'sb_publishable_htUIneIFWtfmMz7khGtDww_yu2Xlhpe'
     );
 
     // ---- 설정 ----
-    const WORKER_URL = 'https://zena-chat-memory.zena-ai.workers.dev';
+    const WORKER_URL = '[https://zena-chat-memory.zena-ai.workers.dev](https://zena-chat-memory.zena-ai.workers.dev)';
     const LOGIN_PAGE = 'login/';
     const SIGNUP_PAGE = 'signup/';
     const SYSTEM_MSG = { role: 'system', content: '당신은 정확한 AI 어시스턴트 ZENA AI입니다. 한국어로 답해. 사용자가 요청한 사항은 최대한 이행해 확실하지 않은 사실은 아는 척하지 말고 모른다고 말해.' };
+    const IPA_EDIT_GUIDE = '\n\n[IPA 수정 모드 전용 규칙]\n'
+      + '- 사용자가 선택한 대상 IPA 파일을 수정하고 /tmp/pkg_jobs/out/ 에 재빌드할 수 있도록, \'POST /pkg/repack-ipa\' 에 보낼 JSON 요청 본문을 코드블록(```json)으로 작성해.\n'
+      + '- JSON에는 source_filename, source_area ("input" 또는 "out"), output_filename, note 를 포함하고, 코드로 수정·추가·삭제할 때는 python_code 안에 반드시 `def apply_changes(root_dir):` 함수를 정의해.\n'
+      + '- apply_changes(root_dir)는 root_dir (압축 해제된 IPA 루트 경로, Path 객체) 아래의 파일만 안전하게 수정·추가·삭제하고, 외부 시스템 경로는 건드리지 마.\n'
+      + '- 불확실한 내부 경로는 지어내지 말고 먼저 내부 조회나 확인이 필요한 항목을 짧게 짚어 줘.';
     const CODE_GUIDE = '\n\n[코드 작성 규칙]\n'
       + '- 코드는 ```언어 코드블록 안에 써. 코드 안에 ```가 들어가면 바깥은 ````(4개)로 감싸.\n'
       + '- 기존 코드를 고칠 때는 원래의 들여쓰기·이름·스타일을 유지해. 새 코드는 Python 4칸, JS/HTML/CSS 2칸.\n'
@@ -1761,7 +1766,7 @@
         return;
       }
       if (!messages.length) {
-        setHint(['무엇을 도와드릴까요?', '+ 버튼으로 파일·이미지 첨부, IPA 수정, 웹 검색을 쓸 수 있어요.']);
+        setHint(['무엇을 도와드릴까요?', '+ 버튼으로 파일·이미지 첨부, IPA 수정, 웹 검색을 쓸 수 있어요.', 'IPA 수정 프롬프트는 IPA 수정 모드일 때만 적용됩니다.']);
         updateScrollButton();
         return;
       }
@@ -1900,9 +1905,19 @@
       return estTokens((m.ai ?? m.text ?? '') + (m.ctxExtra || ''));
     }
 
+    function isIpaEditTurn(text) {
+      if (selectedIpaFile) return true;
+      return /(ipa\s*수정|ipa\s*재빌드|repack[-_]?ipa)/i.test(String(text || ''));
+    }
+
+    let currentTurnIpaMode = false;
+
     function systemMsg() {
-      const ipaCtx = selectedIpaFile
-        ? `\n\n[IPA 전용 모드 활성] 현재 선택된 대상 IPA 경로는 "${selectedIpaFile.path || `/tmp/pkg_jobs/${selectedIpaFile.area || 'input'}/${selectedIpaFile.name}`}" 입니다. 수정 요청 시 원본 보존 및 출력 경로(/tmp/pkg_jobs/out/) 기준을 명확히 안내하세요.`
+      const ipaPath = selectedIpaFile
+        ? (selectedIpaFile.path || `/tmp/pkg_jobs/${selectedIpaFile.area || 'input'}/${selectedIpaFile.name}`)
+        : '/tmp/pkg_jobs/input/Roblox_delta.ipa';
+      const ipaCtx = currentTurnIpaMode
+        ? `\n\n[IPA 수정 전용 프롬프트 활성] 대상 IPA 경로는 "${ipaPath}" 이고, 출력 경로는 "/tmp/pkg_jobs/out/" 입니다.${IPA_EDIT_GUIDE}`
         : '';
       const extra = sessionSummary
         ? `\n\n[이 채팅의 앞부분 기억 - 사용자가 앞에서 한 말·요청·정보는 아래 내용과 대화 기록에서 찾아 반드시 참고해서 일관되게 답하세요]\n${sessionSummary}`
@@ -2507,6 +2522,7 @@
       const turnUrl = server.url, turnKey = server.api_key;
 
       noThinkNow = false;
+      currentTurnIpaMode = isIpaEditTurn(text);
       const files = pending.filter((p) => p.kind === 'file');
       const imgs = pending.filter((p) => p.kind === 'img');
       const prevHadCode = /```/.test(messages.slice(-2).map((m) => m.text || '').join(''));
@@ -2696,6 +2712,7 @@
         }
       } finally {
         noThinkNow = false;
+        currentTurnIpaMode = false;
         turnThinkMode = null;
         prepCtl = null;
         delete userMsg.ctxExtra;
