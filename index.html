@@ -100,6 +100,110 @@
     .pkg-pre { margin: 8px 0 0; padding: 10px; border-radius: 8px; background: #07090e; border: 1px solid #1e2636; color: #cbd5e1; font-size: 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; }
     .pkg-note { font-size: 12px; color: #9ca3af; margin-top: 6px; line-height: 1.5; }
 
+    /* IPA 목록 선택 패널 & IPA 전용 모드 바 */
+    .ipa-picker-box {
+      background: #131824;
+      border: 1px solid #2b3b5c;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .ipa-picker-box[hidden] { display: none; }
+    .ipa-picker-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .ipa-picker-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #93c5fd;
+    }
+    .ipa-picker-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .ipa-picker-status {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+    .ipa-picker-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+    .ipa-file-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      background: #1a2234;
+      border: 1px solid #2b3852;
+      color: #f3f4f6;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .ipa-file-btn:hover {
+      background: #22304a;
+      border-color: #60a5fa;
+    }
+    .ipa-file-meta {
+      font-size: 12px;
+      color: #93c5fd;
+      white-space: nowrap;
+    }
+    .ipa-mode-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(37, 99, 235, 0.14);
+      border: 1px solid rgba(96, 165, 250, 0.5);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .ipa-mode-bar[hidden] { display: none; }
+    .ipa-mode-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .ipa-mode-badge {
+      background: #2563eb;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .ipa-mode-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #bfdbfe;
+      word-break: break-all;
+    }
+    .ipa-mode-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
     /* 헤더: 로고와 서버 상태/버튼(왼쪽) · 계정(오른쪽) */
     header { display: grid; grid-template-columns: 1fr auto; align-items: center; }
     header .nav-actions { justify-self: end; }
@@ -330,11 +434,37 @@
       <div id="chat-box" class="chat-box"></div>
       <button id="scroll-bottom-btn" class="scroll-bottom-btn" type="button" title="맨 아래로 이동" aria-label="맨 아래로 이동">↓</button>
       <div id="attach-row" class="attach-row"></div>
+
+      <div id="ipa-picker-box" class="ipa-picker-box" hidden>
+        <div class="ipa-picker-head">
+          <span class="ipa-picker-title">📦 IPA 파일 목록 (클릭 시 IPA 전용 모드 진입)</span>
+          <div class="ipa-picker-actions">
+            <button id="ipa-picker-refresh" type="button" class="btn-outline pkg-btn-sm">새로고침</button>
+            <button id="ipa-picker-close" type="button" class="btn-outline pkg-btn-sm">닫기</button>
+          </div>
+        </div>
+        <div id="ipa-picker-status" class="ipa-picker-status">목록을 불러오는 중...</div>
+        <div id="ipa-picker-list" class="ipa-picker-list"></div>
+      </div>
+
+      <div id="ipa-mode-bar" class="ipa-mode-bar" hidden>
+        <div class="ipa-mode-info">
+          <span class="ipa-mode-badge">IPA 전용 모드</span>
+          <span id="ipa-mode-path" class="ipa-mode-path"></span>
+        </div>
+        <div class="ipa-mode-actions">
+          <button id="ipa-mode-inspect" type="button" class="btn-primary pkg-btn-sm">내부 조회</button>
+          <button id="ipa-mode-switch" type="button" class="btn-outline pkg-btn-sm">다른 IPA 선택</button>
+          <button id="ipa-mode-exit" type="button" class="btn-outline pkg-btn-sm">모드 종료</button>
+        </div>
+      </div>
+
       <form id="prompt-form" class="prompt-bar">
         <div class="plus-wrap">
           <button id="plus-btn" type="button" class="btn-plus" title="추가" aria-label="추가" aria-haspopup="menu" aria-expanded="false">+</button>
           <div id="plus-menu" class="plus-menu" role="menu" hidden>
             <button id="menu-upload" type="button" role="menuitem" class="menu-item"><span class="mi">📎</span><span>파일 업로드</span></button>
+            <button id="menu-ipa-edit" type="button" role="menuitem" class="menu-item"><span class="mi">📦</span><span>IPA 수정</span></button>
             <div class="menu-sep"></div>
             <button id="menu-search" type="button" role="menuitem" class="menu-item" data-mode="auto"><span class="mi">🌐</span><span>웹 검색</span><span id="search-mode-label" class="mi-state">자동</span></button>
             <button id="menu-think" type="button" role="menuitem" class="menu-item" data-think="auto"><span class="mi">🧠</span><span>생각 모드</span><span id="think-label" class="mi-state">자동</span></button>
@@ -487,6 +617,11 @@
     const plusBtn = $('plus-btn');
     const plusMenu = $('plus-menu');
     const scrollBottomBtn = $('scroll-bottom-btn');
+    const ipaPickerBox = $('ipa-picker-box');
+    const ipaPickerStatus = $('ipa-picker-status');
+    const ipaPickerList = $('ipa-picker-list');
+    const ipaModeBar = $('ipa-mode-bar');
+    const ipaModePathEl = $('ipa-mode-path');
 
     // ---- 상태 ----
     let user = null, allowed = true, accessCheckFailed = false, accessToken = '', accessErrorMsg = '';
@@ -512,6 +647,7 @@
     let flushQueued = false;
     let sessionInit = false, sessionSeq = 0;
     const needTitle = new Set([activeId]);
+    let selectedIpaFile = null;
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -661,16 +797,24 @@
       $('user-email').textContent = getUserDisplayLabel(user);
 
       promptInput.disabled = !usable || busy;
-      promptInput.placeholder = loggedIn ? '메시지를 입력하세요...' : '로그인 후 채팅을 이용할 수 있어요.';
+      promptInput.placeholder = loggedIn
+        ? (selectedIpaFile ? `${selectedIpaFile.name} 수정 요청을 입력하세요...` : '메시지를 입력하세요...')
+        : '로그인 후 채팅을 이용할 수 있어요.';
       sendBtn.disabled = !usable;
       plusBtn.disabled = !usable || busy;
-      if (plusBtn.disabled) closePlusMenu();
+      if (plusBtn.disabled) {
+        closePlusMenu();
+        closeIpaPicker();
+      }
+      if (!usable) {
+        exitIpaMode(true);
+      }
       $('btn-new-chat').disabled = !usable;
       promptForm.classList.toggle('locked', !usable);
       refreshStatusLabel();
     }
 
-    // ---- 패키지 관리 모달 (대용량 IPA / APK 청크 업로드·목록·삭제·조회) ----
+    // ---- 패키지 관리 모달 & IPA 전용 모드 ----
     const pkgModal = $('pkg-modal');
     const pkgTargetLabel = $('pkg-target-label');
     const pkgFileInput = $('pkg-file-input');
@@ -692,6 +836,118 @@
       if (server.api_key) h['Authorization'] = `Bearer ${server.api_key}`;
       return h;
     }
+
+    function closeIpaPicker() {
+      ipaPickerBox.hidden = true;
+    }
+
+    function enterIpaMode(fileObj) {
+      if (!fileObj) return;
+      selectedIpaFile = fileObj;
+      const fullPath = fileObj.path || `/tmp/pkg_jobs/${fileObj.area || 'input'}/${fileObj.name}`;
+      pkgPathInput.value = fullPath;
+      ipaModePathEl.textContent = `${fullPath} (${typeof fileObj.size_gb === 'number' ? `${fileObj.size_gb} GB` : `${fileObj.size_bytes || 0} B`})`;
+      ipaModeBar.hidden = false;
+      closeIpaPicker();
+      promptInput.placeholder = `${fileObj.name} 수정 요청을 입력하세요...`;
+      if (!promptInput.value.trim()) {
+        promptInput.value = `IPA 전용 모드 · 대상 파일: ${fullPath}\n내부의 Info.plist 및 설정 파일을 확인하고 수정할 항목을 안내해줘.`;
+        resizeInput();
+      }
+      promptInput.focus();
+      showToast(`📦 IPA 전용 모드 진입: ${fileObj.name}`);
+    }
+
+    function exitIpaMode(silent = false) {
+      selectedIpaFile = null;
+      ipaModeBar.hidden = true;
+      ipaModePathEl.textContent = '';
+      promptInput.placeholder = isLoggedIn() ? '메시지를 입력하세요...' : '로그인 후 채팅을 이용할 수 있어요.';
+      if (!silent) showToast('IPA 전용 모드를 종료했어요.');
+    }
+
+    async function openIpaPickerAndLoad() {
+      if (!canUseChat()) {
+        showToast('로그인 후 이용해 주세요.');
+        return;
+      }
+      ipaPickerBox.hidden = false;
+      ipaPickerList.innerHTML = '';
+      await pollServer();
+      const base = pkgBaseUrl();
+      if (!server.online || !base) {
+        ipaPickerStatus.textContent = 'AI 서버가 오프라인입니다. 서버 온라인 후 다시 시도해 주세요.';
+        return;
+      }
+      ipaPickerStatus.textContent = '서버에서 .ipa 파일 목록을 불러오는 중...';
+      try {
+        const res = await fetch(`${base}/pkg/files`, { headers: pkgHeaders() });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const allFiles = Array.isArray(data.files) ? data.files : [];
+        const ipaFiles = allFiles.filter((f) => String(f.name || '').toLowerCase().endsWith('.ipa'));
+        ipaPickerList.innerHTML = '';
+        if (!ipaFiles.length) {
+          ipaPickerStatus.textContent = '서버(/tmp/pkg_jobs/input, out)에 .ipa 파일이 없습니다.';
+          return;
+        }
+        ipaPickerStatus.textContent = `총 ${ipaFiles.length}개의 .ipa 파일 — 항목을 클릭하면 IPA 전용 모드로 들어갑니다.`;
+        ipaFiles.forEach((f) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ipa-file-btn';
+          const left = document.createElement('span');
+          left.textContent = `${f.name} [${f.area || 'input'}]`;
+          const right = document.createElement('span');
+          right.className = 'ipa-file-meta';
+          right.textContent = typeof f.size_gb === 'number' ? `${f.size_gb} GB` : `${f.size_bytes || 0} B`;
+          btn.append(left, right);
+          btn.addEventListener('click', () => enterIpaMode(f));
+          ipaPickerList.appendChild(btn);
+        });
+      } catch (err) {
+        ipaPickerStatus.textContent = `목록 불러오기 실패: ${err.message}`;
+      }
+    }
+
+    async function inspectSelectedIpaToChat() {
+      const target = selectedIpaFile?.path || pkgPathInput.value.trim();
+      const base = pkgBaseUrl();
+      if (!target) {
+        showToast('선택된 IPA 파일 경로가 없어요.');
+        return;
+      }
+      if (!server.online || !base) {
+        showToast('AI 서버가 오프라인이에요.');
+        return;
+      }
+      try {
+        const fd = new FormData();
+        fd.append('path', target);
+        fd.append('contains', '');
+        fd.append('limit', '50');
+        const res = await fetch(`${base}/pkg/inspect`, {
+          method: 'POST',
+          headers: pkgHeaders(),
+          body: fd,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const summary = JSON.stringify(data).slice(0, 1200);
+        promptInput.value = `대상 IPA: ${target}\n내부 조회 결과:\n${summary}\n\n위 목록에서 설정/메타데이터 파일을 수정하는 방법을 알려줘.`;
+        resizeInput();
+        promptInput.focus();
+        showToast('내부 조회 결과를 채팅 입력창에 넣었어요.');
+      } catch (err) {
+        showToast(`내부 조회 실패: ${err.message}`);
+      }
+    }
+
+    $('ipa-picker-refresh').addEventListener('click', openIpaPickerAndLoad);
+    $('ipa-picker-close').addEventListener('click', closeIpaPicker);
+    $('ipa-mode-inspect').addEventListener('click', inspectSelectedIpaToChat);
+    $('ipa-mode-switch').addEventListener('click', openIpaPickerAndLoad);
+    $('ipa-mode-exit').addEventListener('click', () => exitIpaMode(false));
 
     async function loadPkgFiles() {
       const base = pkgBaseUrl();
@@ -739,6 +995,9 @@
               headers: pkgHeaders(),
             });
             if (dRes.ok) {
+              if (selectedIpaFile && selectedIpaFile.name === f.name && selectedIpaFile.area === f.area) {
+                exitIpaMode(true);
+              }
               await loadPkgFiles();
               showToast(`삭제 완료: ${f.name}`);
             } else {
@@ -894,6 +1153,7 @@
       if (e.key === 'Escape') {
         if (!logModal.hidden) closeLogs();
         if (!pkgModal.hidden) closePkgModal();
+        if (!ipaPickerBox.hidden) closeIpaPicker();
       }
     });
 
@@ -1379,7 +1639,7 @@
         return;
       }
       if (!messages.length) {
-        setHint(['무엇을 도와드릴까요?', '+ 버튼으로 파일·이미지 첨부와 웹 검색을 쓸 수 있어요.']);
+        setHint(['무엇을 도와드릴까요?', '+ 버튼으로 파일·이미지 첨부, IPA 수정, 웹 검색을 쓸 수 있어요.']);
         updateScrollButton();
         return;
       }
@@ -1465,6 +1725,10 @@
       if (!canUseChat()) return;
       fileInput.click();
     });
+    $('menu-ipa-edit').addEventListener('click', () => {
+      closePlusMenu();
+      openIpaPickerAndLoad();
+    });
     fileInput.addEventListener('change', async () => {
       await attachFiles(fileInput.files);
       fileInput.value = '';
@@ -1515,10 +1779,13 @@
     }
 
     function systemMsg() {
+      const ipaCtx = selectedIpaFile
+        ? `\n\n[IPA 전용 모드 활성] 현재 선택된 대상 IPA 경로는 "${selectedIpaFile.path || `/tmp/pkg_jobs/${selectedIpaFile.area || 'input'}/${selectedIpaFile.name}`}" 입니다. 수정 요청 시 원본 보존 및 출력 경로(/tmp/pkg_jobs/out/) 기준을 명확히 안내하세요.`
+        : '';
       const extra = sessionSummary
         ? `\n\n[이 채팅의 앞부분 기억 - 사용자가 앞에서 한 말·요청·정보는 아래 내용과 대화 기록에서 찾아 반드시 참고해서 일관되게 답하세요]\n${sessionSummary}`
         : '';
-      return { role: 'system', content: SYSTEM_MSG.content + (codeMode ? CODE_GUIDE : '') + extra };
+      return { role: 'system', content: SYSTEM_MSG.content + ipaCtx + (codeMode ? CODE_GUIDE : '') + extra };
     }
 
     function liveHistory(hist) {
@@ -2450,6 +2717,8 @@
       openSeq++;
       closeLogs();
       closePkgModal();
+      closeIpaPicker();
+      exitIpaMode(true);
       user = nextUser;
       allowed = false;
       const ok = user ? await checkAllowed(user) : false;
@@ -2526,3 +2795,6 @@
   </script>
 </body>
 </html>
+```[cite: 2]
+
+원하시면 서버의 `pkg_manager.py`에서 실제 내부 파일 수정/재패킹을 수행하는 커맨드와 `IPA 전용 모드`의 `내부 조회` 버튼 결과를 더 보기 좋게 정리하는 부분도 이어서 다듬을 수 있습니다.
