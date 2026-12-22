@@ -579,6 +579,16 @@
     const LOGIN_PAGE = 'login/';
     const SIGNUP_PAGE = 'signup/';
     const SYSTEM_MSG = { role: 'system', content: '당신은 정확한 AI 어시스턴트 ZENA AI입니다. 한국어로 답해. 사용자가 요청한 사항은 최대한 이행해 확실하지 않은 사실은 아는 척하지 말고 모른다고 말해.' };
+    const IPA_EDIT_JOB = {
+      "input_ipa": "/tmp/pkg_jobs/input/Roblox_delta.ipa",
+      "output_dir": "/tmp/pkg_jobs/out/",
+      "trigger": {
+        "action": "ipa_edit",
+        "prompt_mode": "ipa_edit_only",
+        "prompt": "[IPA 수정 규칙]\n- 평상시 응답에서는 IPA를 불필요하게 반복하지 않는다.\n- 사용자가 'IPA 수정'을 선택하거나 IPA 추가·교정·수정을 요청한 경우에만 IPA를 생성하거나 수정한다.\n- 지정된 대상의 IPA만 수정하고, 요청하지 않은 다른 항목은 임의로 변경하지 않는다.\n- 변경 전후를 [수정 전 IPA] -> [수정 후 IPA] 형태로 간결하게 표시한다."
+      },
+      "python_code": "from pathlib import Path\nimport json\n\n\ndef _resolve_safe_path(base_dir: Path, rel_or_name: str) -> Path:\n    base_resolved = base_dir.resolve()\n    target = (base_resolved / rel_or_name).resolve()\n    if target == base_resolved or base_resolved not in target.parents:\n        raise ValueError(f\"Unsafe path outside root_dir: {rel_or_name}\")\n    return target\n\n\ndef apply_changes(root_dir):\n    root = Path(root_dir)\n    if not root.exists() or not root.is_dir():\n        raise FileNotFoundError(f\"root_dir does not exist: {root_dir}\")\n\n    # 예시: root_dir 하위 설정 파일 추가/수정 및 불필요한 임시 파일 삭제\n    config_path = _resolve_safe_path(root, \"ipa_edit_config.json\")\n    payload = {\n        \"enabled_on_action\": \"ipa_edit\",\n        \"prompt_applied\": True\n    }\n    config_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding=\"utf-8\")\n\n    stale_file = _resolve_safe_path(root, \"temp_ipa_cache.tmp\")\n    if stale_file.exists() and stale_file.is_file():\n        stale_file.unlink()\n"
+    };
     const CODE_GUIDE = '\n\n[코드 작성 규칙]\n'
       + '- 코드는 ```언어 코드블록 안에 써. 코드 안에 ```가 들어가면 바깥은 ````(4개)로 감싸.\n'
       + '- 기존 코드를 고칠 때는 원래의 들여쓰기·이름·스타일을 유지해. 새 코드는 Python 4칸, JS/HTML/CSS 2칸.\n'
@@ -1907,7 +1917,7 @@
       const extra = sessionSummary
         ? `\n\n[이 채팅의 앞부분 기억 - 사용자가 앞에서 한 말·요청·정보는 아래 내용과 대화 기록에서 찾아 반드시 참고해서 일관되게 답하세요]\n${sessionSummary}`
         : '';
-      return { role: 'system', content: SYSTEM_MSG.content + ipaCtx + (codeMode ? CODE_GUIDE : '') + extra };
+      return { role: 'system', content: SYSTEM_MSG.content + ipaCtx + (selectedIpaFile ? `\n\n${IPA_EDIT_JOB.trigger.prompt}` : '') + (codeMode ? CODE_GUIDE : '') + extra };
     }
 
     function liveHistory(hist) {
