@@ -85,6 +85,21 @@
     .log-body { margin: 0; padding: 12px 16px; overflow: auto; flex: 1; min-height: 240px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cbd5e1; white-space: pre-wrap; word-break: break-all; user-select: text; -webkit-user-select: text; }
     .btn-stop-server:hover:not(:disabled) { background: rgba(248,113,113,.15); }
 
+    /* 패키지 관리 모달 */
+    .pkg-panel { width: min(920px, 100%); max-height: 88dvh; display: flex; flex-direction: column; background: #0b0e14; border: 1px solid #2a3142; border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.65); }
+    .pkg-body { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; user-select: text; -webkit-user-select: text; }
+    .pkg-box { background: #131824; border: 1px solid #242d40; border-radius: 10px; padding: 14px; }
+    .pkg-box h4 { margin: 0 0 10px; font-size: 14px; color: #e5e7eb; }
+    .pkg-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pkg-input { padding: 7px 10px; border-radius: 7px; border: 1px solid #2f3a52; background: #0b0e14; color: #f3f4f6; font-size: 13px; }
+    .pkg-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    .pkg-table th, .pkg-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #1f2636; }
+    .pkg-table th { color: #9ca3af; font-weight: 600; }
+    .pkg-btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+    .pkg-btn-del { background: #dc2626; color: #fff; }
+    .pkg-pre { margin: 8px 0 0; padding: 10px; border-radius: 8px; background: #07090e; border: 1px solid #1e2636; color: #cbd5e1; font-size: 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; }
+    .pkg-note { font-size: 12px; color: #9ca3af; margin-top: 6px; line-height: 1.5; }
+
     /* 헤더: 로고와 서버 상태/버튼(왼쪽) · 계정(오른쪽) */
     header { display: grid; grid-template-columns: 1fr auto; align-items: center; }
     header .nav-actions { justify-self: end; }
@@ -289,6 +304,7 @@
         <button id="btn-start-server" class="btn-start" type="button" style="display:none">서버 켜기</button>
         <button id="btn-stop-server" class="btn-stop-server" type="button" style="display:none">서버 끄기</button>
         <button id="btn-view-log" class="btn-log" type="button" style="display:none">로그 보기</button>
+        <button id="btn-open-pkg" class="btn-log" type="button" style="display:none">IPA/APK 관리</button>
       </div>
     </div>
 
@@ -345,6 +361,49 @@
     </div>
   </div>
 
+  <div id="pkg-modal" class="log-modal" role="dialog" aria-modal="true" aria-label="대용량 IPA / APK 파일 관리" hidden>
+    <div class="pkg-panel">
+      <div class="log-head">
+        <strong>대용량 IPA / APK 파일 관리</strong>
+        <span id="pkg-target-label" class="log-state"></span>
+        <button id="pkg-close" class="btn-outline" type="button">닫기</button>
+      </div>
+      <div class="pkg-body">
+        <div class="pkg-box">
+          <h4>1. 대용량 파일 업로드 (16MB 조각 분할 전송)</h4>
+          <div class="pkg-row">
+            <input id="pkg-file-input" type="file" accept=".ipa,.apk,.zip" class="pkg-input" />
+            <button id="pkg-upload-btn" type="button" class="btn-primary pkg-btn-sm">업로드 시작</button>
+          </div>
+          <progress id="pkg-prog" value="0" max="100" style="width:100%; height:14px; margin-top:8px;"></progress>
+          <div id="pkg-upload-status" class="pkg-note">대기 중</div>
+        </div>
+
+        <div class="pkg-box">
+          <h4>2. 서버 보관 파일 (/tmp/pkg_jobs/input, out)</h4>
+          <button id="pkg-refresh-btn" type="button" class="btn-outline pkg-btn-sm">목록 새로고침</button>
+          <table class="pkg-table">
+            <thead>
+              <tr><th>폴더</th><th>파일명</th><th>용량</th><th>작업</th></tr>
+            </thead>
+            <tbody id="pkg-file-rows"></tbody>
+          </table>
+        </div>
+
+        <div class="pkg-box">
+          <h4>3. 아카이브 내부 조회 (pkg_manager.py)</h4>
+          <div class="pkg-row">
+            <input id="pkg-path-input" type="text" class="pkg-input" style="flex:1; min-width:240px;" placeholder="/tmp/pkg_jobs/input/sample.ipa" />
+            <input id="pkg-filter-input" type="text" class="pkg-input" style="width:170px;" placeholder="검색어 (예: Info.plist)" />
+            <button id="pkg-inspect-btn" type="button" class="btn-primary pkg-btn-sm">내부 조회</button>
+            <button id="pkg-insert-prompt-btn" type="button" class="btn-outline pkg-btn-sm">채팅 입력창에 경로 넣기</button>
+          </div>
+          <pre id="pkg-inspect-out" class="pkg-pre">서버가 온라인일 때 파일을 선택하거나 경로를 입력해 조회하세요.</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="img-lightbox" class="img-lightbox" role="dialog" aria-modal="true" aria-label="이미지 확대 보기">
     <button id="img-lightbox-close" class="img-lightbox-close" type="button" title="닫기">×</button>
     <div class="img-lightbox-inner">
@@ -366,7 +425,6 @@
     const LOGIN_PAGE = 'login/';
     const SIGNUP_PAGE = 'signup/';
     const SYSTEM_MSG = { role: 'system', content: '당신은 정확한 AI 어시스턴트 ZENA AI입니다. 한국어로 답해. 사용자가 요청한 사항은 최대한 이행해 확실하지 않은 사실은 아는 척하지 말고 모른다고 말해.' };
-    // 코딩 질문일 때: 안내문을 덧붙이고, 코드가 흐트러지지 않게 샘플링을 보수적으로 바꿔요
     const CODE_GUIDE = '\n\n[코드 작성 규칙]\n'
       + '- 코드는 ```언어 코드블록 안에 써. 코드 안에 ```가 들어가면 바깥은 ````(4개)로 감싸.\n'
       + '- 기존 코드를 고칠 때는 원래의 들여쓰기·이름·스타일을 유지해. 새 코드는 Python 4칸, JS/HTML/CSS 2칸.\n'
@@ -375,55 +433,48 @@
       + '- 보이지 않는 코드(잘린 파일 등)는 지어내지 말고 필요하다고 말해. 설명은 짧게.';
     const CODE_HINT = /(코드|코딩|함수|클래스|스크립트|프로그램|알고리즘|버그|에러|오류|컴파일|정규식|라이브러리|\bAPI\b|\bSQL\b|python|파이썬|javascript|자바스크립트|typescript|\bjava\b|\bc\+\+|\bc#|\brust\b|kotlin|swift|\bhtml\b|\bcss\b|react|bash|쉘|리눅스|도커|docker|git\b|구현|디버그|리팩터|```)/i;
     let codeMode = false;
-    // 생각 모드: 'auto' = 코딩 질문일 때만 생각 / 'on' = 항상 생각 / 'off' = 절대 생각하지 않음
     let thinkMode = 'auto';
     try { const v = localStorage.getItem('zena_think2'); if (v === 'on' || v === 'off' || v === 'auto') thinkMode = v; } catch {}
-    let noThinkNow = false;   // 생각이 너무 길어져서 이번 질문만 생각 없이 다시 답하는 중
-    const THINK_MAX_MS = 900000;      // 생각만 15분 넘게 하면 중단하고 바로 답하게 해요 (사실상 무제한)
-    let turnThinkMode = null; // 답변 중에 설정을 바꿔도 이번 답변에는 영향이 없게 고정해요
+    let noThinkNow = false;
+    const THINK_MAX_MS = 900000;
+    let turnThinkMode = null;
     const thinking = () => {
       const mode = turnThinkMode || thinkMode;
       return !noThinkNow && (mode === 'on' || (mode === 'auto' && codeMode));
     };
     const THINK_SAMPLING = { temperature: 0.6, top_p: 0.95, top_k: 20, repeat_penalty: 1.0 };
-    const CODE_SAMPLING = { temperature: 0.3, top_p: 0.9, repeat_penalty: 1.0 };   // 생각 없이 코드를 쓸 때 (이어쓰기 포함)
+    const CODE_SAMPLING = { temperature: 0.3, top_p: 0.9, repeat_penalty: 1.0 };
     const CODE_FILE = /\.(py|js|ts|java|c|cpp|cs|sql|sh|html|css|xml|json|yaml|yml)$/i;
-    // 붙여넣은 코드처럼 보이는 줄
     const CODE_LIKE = /(^|\n)\s*(def |class |import |from \S+ import|function |const |let |var |#include|public |SELECT |<\/?[a-z][^>\n]*>)|[;{}]\s*(\n|$)/;
     const CONTINUE_PROMPT = '앞의 답변을 끊긴 부분부터 바로 이어서 작성해 줘. 이미 끝낸 내용은 반복하지 마.';
-    // 서버(llama-server)의 실제 컨텍스트 길이는 /props 로 읽어서 맞춰요. 못 읽으면 가장 작은 값(4096)을 써요.
-    // 한글은 토큰을 많이 쓰기 때문에 글자당 1.2토큰으로 넉넉히(보수적으로) 계산해요.
     const CTX_FALLBACK = 4096;
-    // 한 번에 쓸 수 있는 답변 길이: 컨텍스트가 크면 늘려서 긴 코드가 중간에 잘리지 않게 해요
-    // 답변 길이는 제한하지 않고(서버 컨텍스트가 찰 때까지), 대신 입력 쪽에서 답변 자리를 넉넉히 비워둬요
     const outLimit = () => Math.max(2048, ctxTokens);
-    const maxOut = () => Math.max(1024, Math.floor(ctxTokens * (thinking() ? 0.5 : 0.4)));   // 입력 예산 계산용 '답변 자리'
-    const SAFETY_TOKENS = 400;      // 계산 오차 여유분
-    const SUMMARIZE_AT = 0.8;       // 입력 예산의 이 비율을 넘으면 앞부분을 요약해서 저장
-    const TAIL_FRAC = 0.3;          // 요약한 뒤에도 최근 대화를 이 비율만큼은 원문 그대로 남겨요
-    const IMG_TOKENS = 700;         // 이미지 1장이 쓰는 토큰 (넉넉히)
-    const COMPACT_DELAY_MS = 15000; // 답변 후 이만큼 기다려도 입력이 없을 때만 요약을 시작해요
+    const maxOut = () => Math.max(1024, Math.floor(ctxTokens * (thinking() ? 0.5 : 0.4)));
+    const SAFETY_TOKENS = 400;
+    const SUMMARIZE_AT = 0.8;
+    const TAIL_FRAC = 0.3;
+    const IMG_TOKENS = 700;
+    const COMPACT_DELAY_MS = 15000;
     let ctxTokens = CTX_FALLBACK;
     const inputBudget = () => Math.max(1000, ctxTokens - maxOut() - SAFETY_TOKENS);
-    // 요약 글자 수 한도: 컨텍스트가 클수록 더 자세히 기억해요
     const summaryCap = () => Math.max(500, Math.min(2000, Math.floor(inputBudget() * 0.2 / 1.2)));
     const MAX_IMAGES = 2;
-    const FILE_READ_LIMIT = 300000;   // 큰 파일은 앞부분만 읽어서 브라우저가 멈추지 않게
-    // Worker가 Authorization 헤더를 허용/검증하도록 고친 뒤에 true로 바꾸세요 (설명 참고)
+    const FILE_READ_LIMIT = 300000;
     const SEND_JWT = false;
     const AUTO_LOGIN_KEY = 'zena_auto_login';
     const SESSION_ALIVE_KEY = 'zena_session_alive';
-    const FROM_AUTH_KEY = 'zena_from_auth';   // 로그인/회원가입 페이지가 남기는 표시
-    const MAX_AUTO_CONTINUES = 6;   // 길이 제한/연결 끊김 때 자동으로 이어 쓰는 최대 횟수
-    const MAX_NET_RETRIES = 2;      // 첫 글자 전에 네트워크 오류가 나면 다시 시도하는 횟수
-    const SUMMARY_TIMEOUT_MS = 600000;   // CPU 서버는 요약 하나에도 몇 분 걸릴 수 있어요
+    const FROM_AUTH_KEY = 'zena_from_auth';
+    const MAX_AUTO_CONTINUES = 6;
+    const MAX_NET_RETRIES = 2;
+    const SUMMARY_TIMEOUT_MS = 600000;
     const TITLE_TIMEOUT_MS = 300000;
-    const NET_TIMEOUT_MS = 15000;        // Worker 요청이 멈춰서 화면 조작이 잠기지 않게
-    const STALL_MS = 120000;         // 글자가 오다가 이 시간 동안 아무것도 안 오면 끊긴 것으로 보고 이어쓰기
+    const NET_TIMEOUT_MS = 15000;
+    const STALL_MS = 120000;
     const STALE_MS = 120000;
     const TITLE_SRC_CHARS = 300;
     const TITLE_MAX_CHARS = 30;
     const TEXT_EXT = /\.(txt|md|py|js|ts|csv|json|log|html|css|xml|yaml|yml|ini|sh|java|c|cpp|cs|sql)$/i;
+    const PKG_CHUNK_SIZE = 16 * 1024 * 1024;
 
     const $ = (id) => document.getElementById(id);
     const chatBox = $('chat-box'), historyListEl = $('history-list'), attachRow = $('attach-row');
@@ -432,6 +483,7 @@
     const startBtn = $('btn-start-server');
     const stopBtn = $('btn-stop-server');
     const logBtn = $('btn-view-log');
+    const pkgBtn = $('btn-open-pkg');
     const plusBtn = $('plus-btn');
     const plusMenu = $('plus-menu');
     const scrollBottomBtn = $('scroll-bottom-btn');
@@ -439,25 +491,24 @@
     // ---- 상태 ----
     let user = null, allowed = true, accessCheckFailed = false, accessToken = '', accessErrorMsg = '';
     let server = { url: '', api_key: '', online: false };
-    let vm = { status: 'UNKNOWN', canStart: false, startedAt: 0, known: false };   // GCP VM 상태
+    let vm = { status: 'UNKNOWN', canStart: false, startedAt: 0, known: false };
     let compactTimer = null, compactCtl = null;
-    // 대화 기억: 앞부분은 요약해서 Cloudflare(D1)에 저장하고, 요약에 포함된 메시지 수(covered)를 같이 기억해요
-    let sessionSummary = '', covered = 0, baseOffset = 0;   // baseOffset: 불러온 메시지 앞에 있던 메시지 수
-    let folded = 0;   // 화면의 messages 중 요약에 들어간 개수 (covered는 서버에 저장된 기준)
+    let sessionSummary = '', covered = 0, baseOffset = 0;
+    let folded = 0;
     let compactJob = null, ctxFor = '';
-    let preparing = false;     // 전송 준비 중 (중복 전송·채팅 전환 방지)
-    let prepCtl = null;        // 검색 판단·검색을 '중지'로 끊기 위한 컨트롤러
-    let attaching = 0;         // 읽고 있는 첨부 수
-    let openSeq = 0;           // 늦게 도착한 채팅 불러오기 결과는 버려요
-    let vmActionBusy = false;  // 서버 켜기/끄기 요청 중
-    let searchMode = 'auto';   // auto: AI가 필요할 때만 / on: 항상 / off: 사용 안 함
+    let preparing = false;
+    let prepCtl = null;
+    let attaching = 0;
+    let openSeq = 0;
+    let vmActionBusy = false;
+    let searchMode = 'auto';
     try { const m = localStorage.getItem('zena_search_mode'); if (m === 'auto' || m === 'on' || m === 'off') searchMode = m; } catch {}
-    let stopUntil = 0;         // 서버 끄기를 누른 뒤, 완전히 꺼질 때까지 '종료 중'으로 고정해요
+    let stopUntil = 0;
     let chats = [];
     let activeId = crypto.randomUUID(), messages = [], pending = [];
     let busy = false, ctl = null, userAborted = false;
-    let live = null;                 // 지금 답변이 써지는 말풍선 { msg, bubble, txt }
-    let lastData = Date.now();       // 마지막으로 서버에서 데이터가 온 시각
+    let live = null;
+    let lastData = Date.now();
     let flushQueued = false;
     let sessionInit = false, sessionSeq = 0;
     const needTitle = new Set([activeId]);
@@ -532,7 +583,6 @@
       scrollChatToBottom(true);
     });
 
-    // ---- 답변 화면 갱신 (프레임당 1번으로 묶음) ----
     function flushLive() {
       flushQueued = false;
       if (!live) return;
@@ -543,13 +593,12 @@
     function queueFlush() {
       if (flushQueued) return;
       flushQueued = true;
-      requestAnimationFrame(flushLive);   // 숨겨진 탭에서는 보류되고, 돌아오면 바로 실행돼요
+      requestAnimationFrame(flushLive);
     }
 
-    // 다른 창에 갔다가 돌아왔을 때
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
-      lastData = Date.now();              // 돌아온 직후 '멈춤' 오판 방지
+      lastData = Date.now();
       if (live) flushLive();
       else if (followBottom) {
         chatBox.scrollTop = chatBox.scrollHeight;
@@ -558,7 +607,6 @@
       pollServer();
     });
 
-    // 답변 중에 창을 닫거나 새로고침하려 할 때 확인
     window.addEventListener('beforeunload', (e) => {
       if (busy) { e.preventDefault(); e.returnValue = ''; }
     });
@@ -583,19 +631,17 @@
         && (Date.now() - vm.startedAt >= 30000);
       startBtn.style.display = show ? '' : 'none';
       startBtn.disabled = vmActionBusy;
-      // 서버가 켜져 있을 때, 켜고 끌 권한이 있는 사용자에게만 '서버 끄기'를 보여줘요
       const showStop = canUseChat() && server.online && vm.canStart && !isStopping();
       stopBtn.style.display = showStop ? '' : 'none';
       stopBtn.disabled = vmActionBusy;
-      // 서버를 켜는 중이거나 끄는 중일 때만, 권한이 있는 사용자에게 '로그 보기'를 보여줘요
-      // (서버가 이미 온라인이면 VM 상태 값이 오래된 것일 수 있어서, 끄는 중인 경우가 아니면 숨겨요)
       const transitioning = isStopping()
         || (!server.online && (['PROVISIONING', 'STAGING', 'STOPPING', 'SUSPENDING'].includes(vm.status) || vmBooting()));
       logBtn.style.display = (canUseChat() && vm.canStart && transitioning) ? '' : 'none';
+      pkgBtn.style.display = (canUseChat() && server.online && !!server.url) ? '' : 'none';
     }
 
     function refreshStatusLabel() {
-      if (!server.online) ctxFor = '';   // 서버가 다시 켜지면 컨텍스트 길이를 새로 읽어요 (-c 변경 반영)
+      if (!server.online) ctxFor = '';
       updateStartBtn();
       if (!isLoggedIn()) return setStatus('로그인 필요', 'offline');
       if (accessCheckFailed) return setStatus('권한 확인 실패', 'offline');
@@ -624,7 +670,196 @@
       refreshStatusLabel();
     }
 
-    // ---- 서버 주소 ----
+    // ---- 패키지 관리 모달 (대용량 IPA / APK 청크 업로드·목록·삭제·조회) ----
+    const pkgModal = $('pkg-modal');
+    const pkgTargetLabel = $('pkg-target-label');
+    const pkgFileInput = $('pkg-file-input');
+    const pkgUploadBtn = $('pkg-upload-btn');
+    const pkgProg = $('pkg-prog');
+    const pkgUploadStatus = $('pkg-upload-status');
+    const pkgFileRows = $('pkg-file-rows');
+    const pkgPathInput = $('pkg-path-input');
+    const pkgFilterInput = $('pkg-filter-input');
+    const pkgInspectOut = $('pkg-inspect-out');
+    let pkgUploading = false;
+
+    function pkgBaseUrl() {
+      return String(server.url || '').replace(/\/+$/, '');
+    }
+
+    function pkgHeaders() {
+      const h = {};
+      if (server.api_key) h['Authorization'] = `Bearer ${server.api_key}`;
+      return h;
+    }
+
+    async function loadPkgFiles() {
+      const base = pkgBaseUrl();
+      if (!base) {
+        pkgFileRows.innerHTML = '<tr><td colspan="4">서버 주소를 확인할 수 없습니다.</td></tr>';
+        return;
+      }
+      pkgTargetLabel.textContent = base;
+      try {
+        const res = await fetch(`${base}/pkg/files`, { headers: pkgHeaders() });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const files = Array.isArray(data.files) ? data.files : [];
+        pkgFileRows.innerHTML = '';
+        if (!files.length) {
+          pkgFileRows.innerHTML = '<tr><td colspan="4">보관 중인 파일이 없습니다.</td></tr>';
+          return;
+        }
+        files.forEach((f) => {
+          const tr = document.createElement('tr');
+          const gb = typeof f.size_gb === 'number' ? `${f.size_gb} GB` : `${f.size_bytes || 0} B`;
+          tr.innerHTML = `
+            <td>${f.area || ''}</td>
+            <td>${f.name || ''}</td>
+            <td>${gb}</td>
+            <td></td>
+          `;
+          const tdAct = tr.lastElementChild;
+          const pickBtn = document.createElement('button');
+          pickBtn.type = 'button';
+          pickBtn.className = 'btn-outline pkg-btn-sm';
+          pickBtn.textContent = '선택';
+          pickBtn.addEventListener('click', () => {
+            pkgPathInput.value = f.path || `/tmp/pkg_jobs/${f.area}/${f.name}`;
+          });
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'pkg-btn-sm pkg-btn-del';
+          delBtn.style.marginLeft = '6px';
+          delBtn.textContent = '삭제';
+          delBtn.addEventListener('click', async () => {
+            if (!confirm(`${f.name} 파일을 삭제할까요?`)) return;
+            const dRes = await fetch(`${base}/pkg/files/${encodeURIComponent(f.area)}/${encodeURIComponent(f.name)}`, {
+              method: 'DELETE',
+              headers: pkgHeaders(),
+            });
+            if (dRes.ok) {
+              await loadPkgFiles();
+              showToast(`삭제 완료: ${f.name}`);
+            } else {
+              showToast(`삭제 실패 (${dRes.status})`);
+            }
+          });
+          tdAct.append(pickBtn, delBtn);
+          pkgFileRows.appendChild(tr);
+        });
+      } catch (err) {
+        pkgFileRows.innerHTML = `<tr><td colspan="4">목록 조회 실패: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function uploadPkgFile() {
+      if (pkgUploading) return;
+      const base = pkgBaseUrl();
+      if (!base) {
+        pkgUploadStatus.textContent = '오류: 온라인 AI 서버 주소를 찾지 못했습니다.';
+        return;
+      }
+      const file = pkgFileInput.files?.[0];
+      if (!file) {
+        pkgUploadStatus.textContent = '업로드할 .ipa 또는 .apk 파일을 선택해 주세요.';
+        return;
+      }
+      const totalChunks = Math.ceil(file.size / PKG_CHUNK_SIZE) || 1;
+      pkgUploading = true;
+      pkgUploadBtn.disabled = true;
+      pkgProg.value = 0;
+
+      try {
+        for (let i = 0; i < totalChunks; i++) {
+          const start = i * PKG_CHUNK_SIZE;
+          const end = Math.min(start + PKG_CHUNK_SIZE, file.size);
+          const fd = new FormData();
+          fd.append('file', file.slice(start, end), file.name);
+          fd.append('filename', file.name);
+          fd.append('chunk_index', String(i));
+          fd.append('total_chunks', String(totalChunks));
+
+          const res = await fetch(`${base}/pkg/upload-chunk`, {
+            method: 'POST',
+            headers: pkgHeaders(),
+            body: fd,
+          });
+          if (!res.ok) {
+            const errTxt = await res.text().catch(() => '');
+            throw new Error(`HTTP ${res.status} ${errTxt.slice(0, 120)}`);
+          }
+          const pct = Math.round(((i + 1) / totalChunks) * 100);
+          pkgProg.value = pct;
+          pkgUploadStatus.textContent = `업로드 중... ${pct}% (${i + 1}/${totalChunks})`;
+        }
+        pkgUploadStatus.textContent = `업로드 완료: /tmp/pkg_jobs/input/${file.name}`;
+        pkgPathInput.value = `/tmp/pkg_jobs/input/${file.name}`;
+        await loadPkgFiles();
+      } catch (err) {
+        pkgUploadStatus.textContent = `업로드 실패: ${err.message}`;
+      } finally {
+        pkgUploading = false;
+        pkgUploadBtn.disabled = false;
+      }
+    }
+
+    async function inspectPkgArchive() {
+      const base = pkgBaseUrl();
+      const target = pkgPathInput.value.trim();
+      if (!base) {
+        pkgInspectOut.textContent = '서버 주소를 찾지 못했습니다.';
+        return;
+      }
+      if (!target) {
+        pkgInspectOut.textContent = '대상 아카이브 경로를 입력하세요.';
+        return;
+      }
+      pkgInspectOut.textContent = '내부 목록 조회 중...';
+      try {
+        const fd = new FormData();
+        fd.append('path', target);
+        fd.append('contains', pkgFilterInput.value.trim());
+        fd.append('limit', '50');
+        const res = await fetch(`${base}/pkg/inspect`, {
+          method: 'POST',
+          headers: pkgHeaders(),
+          body: fd,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        pkgInspectOut.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        pkgInspectOut.textContent = `조회 오류: ${err.message}`;
+      }
+    }
+
+    function openPkgModal() {
+      if (!canUseChat() || !server.online) return;
+      pkgModal.hidden = false;
+      loadPkgFiles();
+    }
+
+    function closePkgModal() {
+      pkgModal.hidden = true;
+    }
+
+    pkgBtn.addEventListener('click', openPkgModal);
+    $('pkg-close').addEventListener('click', closePkgModal);
+    pkgModal.addEventListener('click', (e) => { if (e.target === pkgModal) closePkgModal(); });
+    $('pkg-refresh-btn').addEventListener('click', loadPkgFiles);
+    pkgUploadBtn.addEventListener('click', uploadPkgFile);
+    $('pkg-inspect-btn').addEventListener('click', inspectPkgArchive);
+    $('pkg-insert-prompt-btn').addEventListener('click', () => {
+      const p = pkgPathInput.value.trim();
+      if (!p) return;
+      const cur = promptInput.value.trim();
+      promptInput.value = cur ? `${cur}\n대상 파일: ${p}` : `대상 파일 ${p} 의 내부 구조를 확인하고 수정 절차를 알려줘.`;
+      resizeInput();
+      closePkgModal();
+      promptInput.focus();
+    });
+
     // ---- 서버 로그 보기 (허용된 이메일만) ----
     let logTimer = null, logBusy = false;
     const logModal = $('log-modal'), logBody = $('log-body'), logState = $('log-state');
@@ -655,7 +890,12 @@
     logBtn.addEventListener('click', openLogs);
     $('log-close').addEventListener('click', closeLogs);
     logModal.addEventListener('click', (e) => { if (e.target === logModal) closeLogs(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !logModal.hidden) closeLogs(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!logModal.hidden) closeLogs();
+        if (!pkgModal.hidden) closePkgModal();
+      }
+    });
 
     async function pollVm() {
       if (!canUseChat() || !accessToken) return;
@@ -666,7 +906,7 @@
         vm.status = d.status || 'UNKNOWN';
         vm.canStart = !!d.canStart;
         if (vm.status !== 'TERMINATED') vm.startedAt = 0;
-        else stopUntil = 0;   // 완전히 꺼졌어요
+        else stopUntil = 0;
       } catch {
         vm.status = 'UNKNOWN'; vm.canStart = false;
       } finally {
@@ -674,11 +914,9 @@
       }
     }
 
-    // 서버가 꺼져 있을 때는 VM 상태를 계속 확인하고, 켜져 있을 때는 권한 확인을 위해 한 번만 확인해요
     async function pollServer() {
       await pollServerInner();
       if (!canUseChat()) return;
-      // 꺼지는 동안 VM이 마지막으로 보내는 '온라인' 신호 때문에 다시 켜진 것처럼 보이지 않게 해요
       if (isStopping()) server = { ...server, online: false };
       if (!server.online || !vm.known || isStopping()) {
         await pollVm();
@@ -711,7 +949,7 @@
         const { data, error } = await supabase.from('server_config')
           .select('url,api_key,online,updated_at').eq('id', 'main').abortSignal(AbortSignal.timeout(NET_TIMEOUT_MS)).maybeSingle();
         if (error || !data) {
-          server = { ...server, online: false };   // 주소는 지우지 않고 오프라인으로만 표시
+          server = { ...server, online: false };
         } else {
           const fresh = !data.updated_at || (Date.now() - new Date(data.updated_at).getTime() < STALE_MS);
           server = {
@@ -778,7 +1016,6 @@
         activeId = id;
         const recent = data.recentMessages || [];
         messages = recent.map(restoreMessage);
-        // 저장된 요약과 '요약에 포함된 메시지 수'를 불러와요
         sessionSummary = data.session?.summary || '';
         let st = {};
         try { st = JSON.parse(data.session?.state_json || '{}'); } catch {}
@@ -794,7 +1031,6 @@
       }
     }
 
-    // 저장된 사용자 메시지는 "질문\n\n[첨부 파일: 이름]\n내용..." 형태라서, 화면에는 질문 + 칩으로만 보여줘요
     function restoreMessage(m) {
       const content = m.content || '';
       if (m.role !== 'user') {
@@ -822,7 +1058,7 @@
 
     async function deleteChat(id) {
       if (busy || preparing || !canUseChat()) return;
-      preparing = true;                                // 삭제가 끝날 때까지 전송·전환을 막아요
+      preparing = true;
       openSeq++;
       try {
         const res = await fetch(`${WORKER_URL}/api/session?session_id=${encodeURIComponent(id)}`, {
@@ -833,7 +1069,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
       } catch (err) {
         addBubble('대화 삭제 실패: ' + err.message, 'err');
-        return;                                        // 실패하면 목록에서 지우지 않아요
+        return;
       } finally { preparing = false; }
       chats = chats.filter((c) => c.id !== id);
       needTitle.delete(id);
@@ -860,7 +1096,6 @@
         });
         if (!res.ok) throw new Error(String(res.status));
       } catch (err) {
-        // 저장이 실패해도 받은 답변은 화면에 그대로 남겨요
         addBubble(`대화 저장 실패 (${err.message})`, 'err');
         return false;
       }
@@ -940,7 +1175,6 @@
     });
 
     // ---- 렌더링 ----
-    // ---- 코드 블록(복사 버튼 포함) / 인라인 코드 ----
     function splitBlocks(text) {
       const segs = [];
       let buf = [], code = null;
@@ -952,20 +1186,19 @@
       for (const line of String(text).replace(/\r\n?/g, '\n').split('\n')) {
         const m = line.match(/^([ \t]*)(`{3,}|~{3,})(.*)$/);
         if (code === null) {
-          if (m && !(m[2][0] === '`' && m[3].includes('`'))) {       // ```x``` 처럼 한 줄에 쓴 건 블록이 아니에요
+          if (m && !(m[2][0] === '`' && m[3].includes('`'))) {
             flushText();
             code = { type: 'code', lang: m[3].trim().split(/\s+/)[0] || '', lines: [], indent: m[1].length, fence: m[2] };
           } else buf.push(line);
         } else if (m && m[2][0] === code.fence[0] && m[2].length >= code.fence.length && !m[3].trim()) {
-          code.code = code.lines.join('\n'); segs.push(code); code = null;     // 연 것 이상의 길이로만 닫혀요
+          code.code = code.lines.join('\n'); segs.push(code); code = null;
         } else {
-          // 목록 안에 들여 쓴 블록은, 블록 자체의 들여쓰기만큼만 빼요
           let cut = 0;
           while (cut < code.indent && (line[cut] === ' ' || line[cut] === '\t')) cut++;
           code.lines.push(line.slice(cut));
         }
       }
-      if (code) { code.code = code.lines.join('\n'); code.open = true; segs.push(code); }   // 아직 안 닫힌 코드 블록
+      if (code) { code.code = code.lines.join('\n'); code.open = true; segs.push(code); }
       flushText();
       return segs;
     }
@@ -986,7 +1219,7 @@
 
     async function copyText(text) {
       try { await navigator.clipboard.writeText(text); return true; } catch {}
-      try {   // 클립보드 API를 못 쓰는 환경용 대체 방법
+      try {
         const ta = document.createElement('textarea');
         ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
         document.body.appendChild(ta); ta.select();
@@ -1003,7 +1236,7 @@
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'copy-btn'; btn.textContent = '복사';
       btn.addEventListener('click', async (e) => {
         e.stopPropagation();
-        const ok = await copyText(box._code);          // 항상 최신 내용을 복사해요
+        const ok = await copyText(box._code);
         btn.textContent = ok ? '복사됨 ✓' : '복사 실패';
         setTimeout(() => { btn.textContent = '복사'; }, 1500);
       });
@@ -1016,7 +1249,6 @@
       return box;
     }
 
-    // 바뀐 부분만 고쳐요. 글자가 오는 동안에도 복사 버튼과 가로 스크롤 위치가 유지돼요
     function renderRich(el, text, streaming = false) {
       const t = String(text || '');
       const key = (streaming ? '1' : '0') + t;
@@ -1151,7 +1383,6 @@
         updateScrollButton();
         return;
       }
-      // 답변이 써지는 중인 말풍선은 새로 만들지 않고 그대로 다시 붙여서, 화면이 끊기지 않게 해요
       messages.forEach((m) => chatBox.appendChild(live && m === live.msg ? live.bubble : buildBubble(m)));
       scrollChatToBottom(forceScroll);
     }
@@ -1183,7 +1414,6 @@
       if (promptInput.scrollHeight) promptInput.style.height = Math.min(160, promptInput.scrollHeight) + 'px';
     }
     promptInput.addEventListener('input', resizeInput);
-    // Enter는 전송, Shift+Enter는 줄바꿈. 한글 조합 중의 Enter는 무시해요
     promptInput.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
@@ -1192,7 +1422,7 @@
 
     async function attachFiles(fileList) {
       if (!canUseChat()) return;
-      const list = [...fileList];                       // 입력칸을 비워도 목록이 남게 복사해요
+      const list = [...fileList];
       attaching++;
       try { await readAttachments(list); } finally { attaching--; }
     }
@@ -1259,7 +1489,6 @@
     });
 
     // ---- AI 요청 ----
-    // ---- 토큰 추정 (정확하지 않아도 되도록 보수적으로) ----
     function estTokens(text) {
       const str = String(text || '');
       let hangul = 0;
@@ -1270,7 +1499,6 @@
       return Math.ceil(hangul * 1.2 + (str.length - hangul) * 0.4) + 6;
     }
 
-    // 토큰 한도 안에서 앞부분을 줄 단위로 잘라요
     function headByTokens(text, maxTokens) {
       if (estTokens(text) <= maxTokens) return text;
       let lo = 0, hi = text.length;
@@ -1290,16 +1518,13 @@
       const extra = sessionSummary
         ? `\n\n[이 채팅의 앞부분 기억 - 사용자가 앞에서 한 말·요청·정보는 아래 내용과 대화 기록에서 찾아 반드시 참고해서 일관되게 답하세요]\n${sessionSummary}`
         : '';
-      // system 메시지는 하나만 둬야 해서 요약도 같은 메시지에 합쳐요
       return { role: 'system', content: SYSTEM_MSG.content + (codeMode ? CODE_GUIDE : '') + extra };
     }
 
-    // 요약에 이미 들어간 앞부분 메시지는 빼고 보내요
     function liveHistory(hist) {
-      return hist.slice(Math.min(folded, Math.max(0, hist.length - 1)));   // 이번 질문은 절대 빠지지 않게
+      return hist.slice(Math.min(folded, Math.max(0, hist.length - 1)));
     }
 
-    // 긴 글은 앞과 뒤를 남기고 가운데를 줄여요 (결론·최신 내용이 뒤에 있는 경우가 많아요)
     function clip(text, cap) {
       const s = String(text || '');
       if (s.length <= cap) return s;
@@ -1308,7 +1533,6 @@
       return s.slice(0, head) + mark + s.slice(-(cap - mark.length - head));
     }
 
-    // 긴 답변을 줄일 때는 설명보다 코드 블록을 먼저 남겨요
     function shrinkAnswer(text, maxTokens) {
       if (estTokens(text) <= maxTokens) return text;
       const code = splitBlocks(text).filter((b) => b.type === 'code').map((b) => `\`\`\`${b.lang}\n${b.code}\n\`\`\``).join('\n');
@@ -1319,35 +1543,30 @@
       return out;
     }
 
-    // ---- 이어쓰기 ----
-    // 코드 블록 안에서 끊겼으면 그 언어 이름, 아니면 null
     function openFence(text) {
       const last = splitBlocks(text).pop();
       return last?.open ? last.lang : null;
     }
 
-    // 이어쓴 글을 앞 답변에 붙여요. 다시 쓴 부분은 겹치지 않게 하고, 들여쓰기는 건드리지 않아요
     function mergeContinuation(prev, next) {
       const inCode = openFence(prev) !== null;
-      const lastLine = prev.slice(prev.lastIndexOf('\n') + 1);     // 끊긴(쓰다 만) 줄
+      const lastLine = prev.slice(prev.lastIndexOf('\n') + 1);
       const overlap = (s) => {
         for (let n = Math.min(prev.length, s.length, 400); n >= 8; n--) {
           const part = s.slice(0, n);
           if (part.replace(/\s/g, '').length < 6 || !prev.endsWith(part)) continue;
-          // 코드에서는 짧은 반복이 정상일 수 있어서, 줄 처음부터 겹치거나 충분히 길 때만 겹침으로 봐요
           if (!inCode || n >= 24 || n === prev.length || prev[prev.length - n - 1] === '\n') return n;
         }
         return 0;
       };
-      // 끊긴 줄을 처음부터 다시 썼으면 그 줄을 바꿔 끼워요
       const rewrite = (s) => {
-        if (!lastLine || s.startsWith('\n')) return null;          // 줄바꿈으로 시작하면 다음 줄이에요
+        if (!lastLine || s.startsWith('\n')) return null;
         const body = s;
         const indent = (x) => x.match(/^[ \t]*/)[0];
         const head = lastLine.trimStart();
         const same = head
           ? body.trimStart().startsWith(head) && (indent(body) === indent(lastLine) || (!indent(body) && head.length >= 2))
-          : indent(body).length >= lastLine.length;                  // 들여쓰기만 쓰고 끊긴 경우
+          : indent(body).length >= lastLine.length;
         if (!same) return null;
         const line = head && !indent(body) ? indent(lastLine) + body : body;
         return prev.slice(0, prev.length - lastLine.length) + line;
@@ -1358,15 +1577,15 @@
       const fence = lastLine.match(/^\s*(`{3,}|~{3,})/);
       if (fence) {
         const before = prev.slice(0, prev.length - lastLine.length);
-        if (inCode) {                                                 // 여는 ``` 줄에서 끊김
+        if (inCode) {
           const body = s.replace(/^\n+/, '');
           return body.startsWith(lastLine) ? before + body : prev + nl + s;
         }
-        if (openFence(before) !== null) return prev + nl + s;         // 닫는 ``` 바로 뒤에서 끊김
+        if (openFence(before) !== null) return prev + nl + s;
       }
       if (inCode) {
-        s = s.replace(/^[^\n`]{0,60}(이어서|이어\s?쓰|계속)[^\n`]{0,60}(다|요|게)[.:!]?\n+(?=```)/, '');   // 코드 앞에 붙은 안내말
-        const m = s.match(/^\s*(`{3,}|~{3,})([^\n]*)\n/);             // 코드 블록을 다시 연 경우
+        s = s.replace(/^[^\n`]{0,60}(이어서|이어\s?쓰|계속)[^\n`]{0,60}(다|요|게)[.:!]?\n+(?=```)/, '');
+        const m = s.match(/^\s*(`{3,}|~{3,})([^\n]*)\n/);
         if (m) {
           const rest = s.slice(m[0].length);
           if (m[2].trim() || overlap(rest) || rewrite(rest) !== null) s = rest;
@@ -1381,21 +1600,17 @@
         const body = s.replace(/^\n+/, '');
         const first = body.split('\n')[0];
         const unfinished = !/[;{}:,)\]]\s*$/.test(lastLine);
-        // 줄바꿈 뒤에 끊긴 줄을 다시 쓴 경우
         if (s !== body && unfinished && first.length > lastLine.length && first.startsWith(lastLine)) return before + body;
-        // 끊긴 줄을 조금 다르게 다시 쓴 경우: 들여쓰기가 같고 앞부분이 대부분 같으면 바꿔 끼워요
         let common = 0;
         while (common < first.length && first[common] === lastLine[common]) common++;
         const head = lastLine.trim().length, indent = lastLine.length - lastLine.trimStart().length;
         const sameIndent = first.length - first.trimStart().length === indent;
         if (s === body && unfinished && sameIndent && common - indent >= Math.max(5, head * 0.5)) return before + body;
-        // 완성된 줄 다음인데 줄바꿈이 빠진 경우
         if (!unfinished && /^( {2,}|\t)\s*\S/.test(s)) return prev + '\n' + s;
       }
       return prev + s;
     }
 
-    // 이어쓰기 요청에는 원래 질문과 지금까지 쓴 답변의 끝부분이 반드시 들어가요
     function buildContinuePayload(baseHist, partial, shrink = 0) {
       const sys = systemMsg();
       const hist = liveHistory(baseHist);
@@ -1411,7 +1626,7 @@
       while (tail.length > 200 && estTokens(tail) > allow) tail = tail.slice(Math.ceil(tail.length * 0.15));
       if (tail.length < partial.length) {
         const nl = tail.indexOf('\n');
-        if (nl >= 0 && nl < tail.length * 0.5) tail = tail.slice(nl + 1);       // 줄 중간에서 시작하지 않게
+        if (nl >= 0 && nl < tail.length * 0.5) tail = tail.slice(nl + 1);
         const open = splitBlocks(partial.slice(0, -tail.length)).pop();
         tail = '(앞부분 생략)\n' + (open?.open ? `${open.fence}${open.lang}\n` : '') + tail;
       }
@@ -1442,14 +1657,13 @@
 
     function toApi(m, withImages = true) {
       if (m.role === 'assistant') return { role: 'assistant', content: m.text };
-      const text = (m.ai ?? m.text ?? '') + (m.ctxExtra || '');   // ctxExtra: 이번 질문에만 붙는 검색 결과
+      const text = (m.ai ?? m.text ?? '') + (m.ctxExtra || '');
       if (withImages && m.images?.length) {
         return { role: 'user', content: [{ type: 'text', text }, ...m.images.map((u) => ({ type: 'image_url', image_url: { url: u } }))] };
       }
       return { role: 'user', content: text };
     }
 
-    // 자리가 모자라서 빠지는 오래된 메시지도 '사용자가 한 말'만은 짧게 남겨서 참고하게 해요
     function buildDigest(dropped, room) {
       const head = '\n\n[요약되지 않고 빠진 이전 대화 중 사용자가 한 말 (참고용 발췌)]\n';
       let left = room - estTokens(head);
@@ -1488,14 +1702,13 @@
       const full = inputBudget() - estTokens(baseSys.content) - imgTok;
       let picked = pick(full);
       let sys = baseSys;
-      // 직전 답변(특히 코드)이 커서 안 들어가면, 줄여서라도 넣어요. "그 코드 고쳐줘"가 통하게
       const n = live.length;
       if (picked.length === 1 && n >= 3 && live[n - 2].role === 'assistant') {
         const q = { role: 'user', text: clip(live[n - 3].ai ?? live[n - 3].text, 200) };
         const room = full - msgTokens(live[n - 1]) - msgTokens(q) - 20;
         if (room >= 200) picked = [q, { role: 'assistant', text: shrinkAnswer(live[n - 2].text, room) }, live[n - 1]];
       }
-      if (picked.length < live.length) {                    // 일부가 빠져야 하면, 발췌를 넣을 자리를 따로 떼어둬요
+      if (picked.length < live.length) {
         const reserve = Math.min(350, Math.floor(inputBudget() * 0.12));
         picked = pick(full - reserve);
         const first = picked.find((m) => live.includes(m));
@@ -1503,7 +1716,6 @@
         const digest = buildDigest(live.slice(0, Math.max(0, cut)), reserve);
         if (digest) sys = { role: 'system', content: baseSys.content + digest };
       }
-      // 이미지는 가장 최근 이미지 메시지에만 다시 보내요 (컨텍스트/속도 절약)
       let lastImgIdx = -1;
       picked.forEach((m, i) => { if (m.images?.length) lastImgIdx = i; });
       return [sys, ...picked.map((m, i) => toApi(m, i === lastImgIdx))];
@@ -1538,12 +1750,10 @@
           n = Number(d?.default_generation_settings?.n_ctx || d?.n_ctx || 0);
         }
       } catch {} finally { clearTimeout(timer); }
-      ctxTokens = n >= 1024 ? n : CTX_FALLBACK;   // 못 읽으면 가장 작은 값으로 안전하게
-      ctxFor = n >= 1024 ? url : '';              // 실패는 기억하지 않고 다음에 다시 읽어요
+      ctxTokens = n >= 1024 ? n : CTX_FALLBACK;
+      ctxFor = n >= 1024 ? url : '';
     }
 
-    // ---- 대화 요약 (길어지면 앞부분을 요약해서 Cloudflare에 저장) ----
-    // 요약하지 않고 그대로 남길 최근 메시지 수 (짝수, 최소 2): 최근 대화가 입력 예산의 TAIL_FRAC 이내가 되게
     function keepCount(stable, minKeep = 2) {
       let n = 0, tok = 0;
       for (let i = stable.length - 1; i >= 0; i--) {
@@ -1562,8 +1772,8 @@
       const start = folded;
       let foldEnd = stable.length - (forceMin ? minKeep : keepCount(stable, minKeep));
       const alignToUser = () => { while (foldEnd > start && foldEnd < stable.length && stable[foldEnd].role !== 'user') foldEnd--; };
-      alignToUser();                                    // 남는 대화가 질문부터 시작하게
-      if (foldEnd - start < 2) return false;           // 요약할 만큼 쌓이지 않음
+      alignToUser();
+      if (foldEnd - start < 2) return false;
 
       const makePrompt = (cap) => {
         const transcript = stable.slice(start, foldEnd).map((m) => `${m.role === 'user' ? '사용자' : 'AI'}: ${clip(m.ai ?? m.text ?? '', cap)}`).join('\n');
@@ -1579,7 +1789,6 @@
         prompt = makePrompt(cap);
         if (fits(prompt)) break;
       }
-      // 그래도 넘치면 이번에는 앞쪽만 요약해요. 못 담은 대화를 '요약됨'으로 처리하지 않아요.
       while (!fits(prompt) && foldEnd - start > 2) {
         foldEnd -= 2;
         alignToUser();
@@ -1603,7 +1812,7 @@
         summary = (data?.choices?.[0]?.message?.content || '').trim();
       } finally { clearTimeout(timer3); }
       if (!summary) return false;
-      if (id !== activeId) return false;               // 요약하는 사이에 다른 채팅으로 바뀜
+      if (id !== activeId) return false;
 
       const newCovered = baseOffset + stable.slice(0, foldEnd).filter((m) => !m.unsaved).length;
       summary = clip(summary, summaryCap());
@@ -1616,7 +1825,7 @@
           summary, state_json: JSON.stringify({ covered: newCovered }),
         }),
       });
-      if (!saveRes.ok) return false;                   // 저장에 실패하면 적용하지 않아요 (다음에 불러올 때 어긋나지 않게)
+      if (!saveRes.ok) return false;
       if (id !== activeId) return true;
       sessionSummary = summary;
       covered = newCovered;
@@ -1624,12 +1833,10 @@
       return true;
     }
 
-    // 답변이 끝난 뒤, 다음 질문에 쓸 자리가 부족해질 것 같으면 미리 요약해 둬요
     function maybeCompact() {
       if (compactJob || !server.online) return;
       if (estPayload(messages) < inputBudget() * SUMMARIZE_AT) return;
       clearTimeout(compactTimer);
-      // 사용자가 답을 읽는 동안(15초) 아무 입력이 없을 때만 요약해요. 새 질문이 오면 요약은 취소돼요.
       compactTimer = setTimeout(() => {
         if (compactJob || busy || !server.online) return;
         if (estPayload(messages) < inputBudget() * SUMMARIZE_AT) return;
@@ -1641,14 +1848,12 @@
       }, COMPACT_DELAY_MS);
     }
 
-    // 보내기 직전에 자리가 모자라면(긴 글 붙여넣기 등) 먼저 요약해요
     async function ensureRoom(turn) {
       if (estPayload(messages.slice(0, -1)) <= inputBudget()) return;
       turn.compacting = true;
       try {
         const stable = messages.slice(0, -2);
         let ok = await compactMemory(stable);
-        // 한 번에 다 못 담았거나 아직 넘치면 몇 번 더 요약해요 (필요하면 최근 대화까지)
         for (let i = 0; i < 4 && !userAborted && estPayload(messages.slice(0, -1)) > inputBudget(); i++) {
           if (!(await compactMemory(stable, 2, true))) break;
           ok = true;
@@ -1658,23 +1863,12 @@
     }
 
     // ---- 웹 검색 ----
-    // 자동 모드: 답변 전에 모델에게 "웹 검색을 할 거니? YES/NO"를 물어보고, YES일 때만 검색해요.
     const SEARCH_STRONG = /(뉴스|속보|날씨|기온|미세먼지|환율|주가|시세|비트코인|코인 가격|실시간|순위|랭킹|근황|논란|개봉|출시|발매|패치\s?노트|우승|경기 결과|선거|최신|최근|올해|작년|20[2-9]\d\s*년|latest|news|weather|stock price|score)/i;
-    const SEARCH_WEAK = /(오늘|어제|내일|이번\s*(주|달|해|시즌)|요즘|지금|현재|방금)/;
-    const SEARCH_MAYBE = /(누구|언제|어디|얼마|몇\s*(명|살|개|위|번)|무슨|어떤|뭐야|뭔데|뭐지|알려\s*줘|알려줄래|정보|리뷰|후기|평가|추천|비교|차이|멤버|가격|맛집|영업시간|운영시간|전화번호|주소|나이|who|what is|where|when|how much)/i;
     const SEARCH_NO = /(```|번역|translate|코드|함수|스크립트|버그|에러|오류|컴파일|정규식|\bSQL\b|python|javascript|\bhtml\b|\bcss\b|계산|방정식|증명|소설|시를|시 써|가사|이야기 써|롤플레이|역할극|요약해|고쳐|교정|맞춤법|다듬어)/i;
-
-    function historyTokens() {
-      let n = estTokens(sessionSummary || '');
-      for (const m of messages) n += estTokens(m.text || '');
-      return n;
-    }
 
     async function decideSearch(text, url, key, signal) {
       const t = String(text || '').trim();
       if (t.length < 2 || t.includes('```')) return false;
-      // 규칙으로 정하지 않고, 답변하기 전에 항상 모델에게 "검색할 거니? YES/NO" 로 물어봐요.
-      // 모델이 대답하지 못하면(오류·시간 초과) 확실한 최신 정보 질문만 검색해요.
       const fallback = SEARCH_STRONG.test(t) && !SEARCH_NO.test(t);
       if (!url) return fallback;
       const prevUser = [...messages].reverse().find((m) => m.role === 'user' && m.text && m.text !== t);
@@ -1726,9 +1920,9 @@
       const today = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
       const head = `\n\n[웹 검색 결과 · ${today} 기준]\n`;
       const tail = '\n\n위 검색 결과를 참고해서 자연스럽게 답하세요. 결과에 없는 내용은 추측하지 말고 모른다고 하세요. 답변 본문에는 출처 번호나 링크를 절대 쓰지 마세요.';
-      let room = Math.floor(inputBudget() * 0.35) - estTokens(head + tail);   // 검색 결과가 차지할 수 있는 자리
+      let room = Math.floor(inputBudget() * 0.35) - estTokens(head + tail);
       const used = [], lines = [];
-      for (const r of results.slice(0, 3)) {   // 길면 느려져서 3개까지만 써요
+      for (const r of results.slice(0, 3)) {
         const line = `• ${r.title}\n  ${String(r.snippet).slice(0, 320)}`;
         const t = estTokens(line);
         if (used.length && room - t < 0) break;
@@ -1755,10 +1949,6 @@
       if (plusBtn.disabled) closePlusMenu();
     }
 
-    /**
-     * 서버에 한 번 요청해서 글자를 받아 aiMsg.text에 이어 붙여요.
-     * 반환: 'done'(정상 종료) | 'cut'(길이 제한으로 끊김) | 'dropped'(종료 신호 없이 끊김)
-     */
     async function streamSegment(url, headers, payloadMsgs, aiMsg, turn) {
       ctl = new AbortController();
       const res = await fetch(`${url}/v1/chat/completions`, {
@@ -1786,12 +1976,11 @@
       const dec = new TextDecoder();
       let buf = '', segTokens = 0, sawEnd = false, cut = false;
       const segStart = Date.now();
-      // 생각은 컨텍스트의 절반까지, 그리고 입력을 빼고 답변 자리(1/4)가 남는 만큼까지만
       const promptEst = payloadMsgs.reduce((a, m) => a + estTokens(typeof m.content === 'string' ? m.content : m.content?.[0]?.text), 0);
       const thinkCap = Math.max(256, Math.floor(Math.min(ctxTokens * 0.5, ctxTokens * 0.75 - promptEst)));
       let rtok = 0, capHit = false;
       const prevText = aiMsg.text;
-      let head = prevText.trim() ? '' : null;   // 이어쓰기는 첫머리를 모았다가 겹침을 잘라내고 붙여요
+      let head = prevText.trim() ? '' : null;
       const flushHead = () => {
         if (head === null) return;
         aiMsg.text = mergeContinuation(prevText, head);
@@ -1800,7 +1989,6 @@
       };
       lastData = Date.now();
 
-      // 글자가 오다가 한참 아무것도 안 오면(연결이 조용히 끊김) 요청을 끊고 이어쓰기로 넘어가요
       const watchdog = setInterval(() => {
         if (segTokens > 0 && Date.now() - lastData > STALL_MS) ctl?.abort();
       }, 5000);
@@ -1817,7 +2005,7 @@
         const ch = j.choices?.[0];
         if (ch?.delta?.reasoning_content && !turn.gotToken) {
           turn.thinking = true;
-          turn.rtok = ++rtok;       // 서버는 토큰마다 한 조각씩 보내요
+          turn.rtok = ++rtok;
           if (!capHit && (rtok > thinkCap || Date.now() - segStart > THINK_MAX_MS)) { capHit = true; ctl?.abort(); }
         }
         if (ch?.delta?.content) {
@@ -1842,7 +2030,7 @@
 
       try {
         while (true) {
-          const { done, value } = await reader.read();   // 생각이 너무 길면 위에서 abort → 여기서 예외가 나요
+          const { done, value } = await reader.read();
           if (done) break;
           lastData = Date.now();
           buf += dec.decode(value, { stream: true });
@@ -1855,11 +2043,11 @@
         if (!capHit) throw readErr;
       } finally {
         clearInterval(watchdog);
-        flushHead();                            // 중지·끊김이어도 모아둔 글은 버리지 않아요
+        flushHead();
       }
 
       if (capHit) return 'thinkcap';
-      if (cut && !aiMsg.text.trim() && rtok > 0) return 'thinkcap';   // 생각하다가 토큰을 다 써서 답이 없음
+      if (cut && !aiMsg.text.trim() && rtok > 0) return 'thinkcap';
       if (cut) return 'cut';
       if (!sawEnd) {
         if (!aiMsg.text.trim()) throw new TypeError('연결이 끊겼어요');
@@ -1897,7 +2085,6 @@
         return;
       }
 
-      // 첫 줄의 들여쓰기는 살리고, 앞의 빈 줄과 끝의 공백만 지워요
       let text = promptInput.value.replace(/^\s*\n/, '').trimEnd();
       if (!text.trim()) text = '';
       if (!text && !pending.length) return;
@@ -1909,14 +2096,14 @@
       try {
         await pollServer();
         if (server.online && server.url) {
-          clearTimeout(compactTimer);          // 대기 중인 요약은 취소해요 (새 질문이 먼저)
-          if (compactJob) {                    // 요약 중이었다면 멈추고 바로 답변해요
+          clearTimeout(compactTimer);
+          if (compactJob) {
             compactCtl?.abort();
             try { await compactJob; } catch {}
           }
         }
       } finally { preparing = false; }
-      if (sessionId !== activeId || !canUseChat()) return;   // 그 사이 계정이 바뀜
+      if (sessionId !== activeId || !canUseChat()) return;
       if (!server.online || !server.url) {
         addBubble(
           vmBooting() ? '서버가 켜지는 중이에요. 위 상태가 "AI 서버 온라인"으로 바뀌면 다시 보내 주세요. (약 5분)'
@@ -1928,7 +2115,6 @@
       preparing = true;
       try { await ensureCtx(server.url, server.api_key); } finally { preparing = false; }
       if (sessionId !== activeId || !canUseChat()) return;
-      // 이번 답변 동안은 주소를 고정해서, 중간에 폴링이 바꿔도 영향이 없게 해요
       const turnUrl = server.url, turnKey = server.api_key;
 
       noThinkNow = false;
@@ -1938,7 +2124,6 @@
       const smallTalk = text.length < 20 && /^(고마|고맙|감사|ㄱㅅ|땡큐|thanks|thank you|좋아|좋네|굿|오케이|ok|ㅇㅋ|알겠|ㅋ|ㅎ|안녕|수고)[^?]{0,8}$/i.test(text.trim());
       codeMode = !smallTalk && (CODE_HINT.test(text) || CODE_LIKE.test(text) || files.some((f) => CODE_FILE.test(f.name))
         || (prevHadCode && (text.length < 80 || /(수정|고쳐|바꿔|바꾸|추가|삭제|적용|개선|안 ?돼|안 ?됨)/.test(text))));
-      // 파일은 글자 수가 아니라 토큰 추정치로 잘라요 (코드는 한글보다 토큰을 훨씬 적게 써요)
       let ai = text, fileBudget = Math.floor(inputBudget() * 0.5);
       const cutFiles = [];
       for (const [i, f] of files.entries()) {
@@ -1982,9 +2167,8 @@
       const turn = { gotToken: false, thinking: false, rtok: 0 };
       turnThinkMode = thinkMode;
       prepCtl = new AbortController();
-      // 이번 질문이 코딩 관련이거나, 직전 답변에 코드가 있었던 이어지는 질문이면 코드 모드
       let titleJob = null;
-      const turnSearchMode = searchMode;              // 답변 중에 바꾼 설정은 다음 질문부터 적용해요
+      const turnSearchMode = searchMode;
       live.txt.textContent = '응답 대기 중 · 0초';
 
       const timer = setInterval(() => {
@@ -2000,7 +2184,7 @@
       setBusy(true);
       try {
         let searchSources = [];
-        await ensureCtx(turnUrl, turnKey);               // 서버의 실제 컨텍스트 길이에 맞춰요
+        await ensureCtx(turnUrl, turnKey);
         if (cutFiles.length) showToast(`파일이 길어 일부만 전달했어요: ${cutFiles.join(', ')}`);
         let doSearch = turnSearchMode === 'on';
         if (turnSearchMode === 'auto' && !files.length && !imgs.length) {
@@ -2012,14 +2196,13 @@
         if (doSearch) {
           turn.searching = true;
           try {
-            // 짧은 후속 질문("그 사람 나이는?")은 직전 질문을 붙여서 검색해요
             let q = text;
             const prevUser = [...messages].reverse().find((m) => m.role === 'user' && m !== userMsg);
             if (q.length < 20 && prevUser?.text) q = prevUser.text.slice(0, 80) + ' ' + q;
             const { results, remaining } = await runSearch(q.slice(0, 200), prepCtl.signal);
             if (results.length) {
               const blk = buildSearchBlock(results);
-              userMsg.ctxExtra = blk.text;               // 이번 질문에만 붙이고, 저장하는 기록에는 넣지 않아요
+              userMsg.ctxExtra = blk.text;
               searchSources = blk.used;
               if (typeof remaining === 'number' && remaining <= 2) showToast(`오늘 남은 검색 횟수: ${remaining}회`);
             } else {
@@ -2031,7 +2214,7 @@
           turn.searching = false;
           if (userAborted) throw new Error('중지');
         }
-        await ensureRoom(turn);                          // 자리가 모자라면 앞부분을 요약해서 저장
+        await ensureRoom(turn);
         if (userAborted) throw new Error('중지');
         const headers = { 'Content-Type': 'application/json' };
         if (turnKey) headers['Authorization'] = `Bearer ${turnKey}`;
@@ -2060,14 +2243,14 @@
             } catch (attemptErr) {
               if (userAborted) break;
               if (aiMsg.text === before && isContextOverflowError(attemptErr) && dropTurns < maxDropTurns) {
-                continue;                                   // 대화가 길면 오래된 것부터 줄여서 다시
+                continue;
               }
               if (aiMsg.text.trim()) {
-                result = 'dropped';                         // 글자를 받다가 끊김 → 이어쓰기
+                result = 'dropped';
                 break;
               }
               if (isNetworkError(attemptErr) && netRetries < MAX_NET_RETRIES) {
-                netRetries += 1;                            // 아직 글자가 없을 때만 다시 시도
+                netRetries += 1;
                 await sleep(1500);
                 dropTurns -= 1;
                 continue;
@@ -2077,21 +2260,21 @@
           }
 
           if (!userAborted && result === 'thinkcap' && !aiMsg.text.trim() && !noThinkNow) {
-            noThinkNow = true;                          // 생각이 너무 길어짐 → 생각 없이 바로 답하게 다시 요청
+            noThinkNow = true;
             turn.thinking = false; turn.rtok = 0;
             showToast('🧠 생각이 너무 길어져서, 생각 없이 바로 답할게요.');
             continue;
           }
           if (!userAborted && aiMsg.text.trim() && (result === 'cut' || result === 'dropped') && continueCount < MAX_AUTO_CONTINUES) {
             continueCount += 1;
-            noThinkNow = true;                          // 이어쓰기는 다시 고민하지 않고 바로 써요
+            noThinkNow = true;
             continue;
           }
           if (!userAborted && (result === 'cut' || result === 'dropped')) showToast('답변이 다 끝나지 않았어요. "이어서 써줘"라고 보내 주세요.');
           break;
         }
 
-        if (userAborted && !aiMsg.text.trim()) throw new Error('중지');   // 글자가 없으면 취소 처리
+        if (userAborted && !aiMsg.text.trim()) throw new Error('중지');
 
         if (!aiMsg.text.trim()) aiMsg.text = '(응답 없음)';
         finishLiveBubble(aiMsg);
@@ -2105,7 +2288,7 @@
         }
         if (saved) maybeCompact();
       } catch (err) {
-        if (sessionId !== activeId) return;             // 다른 계정 화면에는 아무것도 되돌리지 않아요
+        if (sessionId !== activeId) return;
         if (userAborted && aiMsg.text.trim()) {
           finishLiveBubble(aiMsg);
           if (await saveChat(ai, aiMsg.text, aiMsg.sources)) maybeCompact();
@@ -2199,7 +2382,7 @@
       vmActionBusy = true;
       stopBtn.disabled = true;
       try {
-        if (busy) abortTurn();   // 내 답변이 진행 중이면 먼저 멈춰요
+        if (busy) abortTurn();
         const res = await fetch(`${WORKER_URL}/api/vm/stop`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${accessToken}` },
@@ -2245,10 +2428,9 @@
       refreshStatusLabel();
     });
     $('btn-logout').addEventListener('click', async () => {
-      await supabase.auth.signOut({ scope: 'local' });   // 이 기기만 로그아웃 (다른 기기는 유지)
+      await supabase.auth.signOut({ scope: 'local' });
     });
 
-    // 가입(로그인)한 사용자는 모두 사용할 수 있어요. 허용 목록 검사는 하지 않아요.
     async function checkAllowed(currentUser) {
       return !!currentUser?.id;
     }
@@ -2256,23 +2438,22 @@
     async function applySession(session) {
       const nextUser = session?.user || null;
       accessToken = session?.access_token || '';
-      
 
-      // 같은 사용자의 토큰 갱신/탭 복귀 이벤트는 무시해요 (대화창을 다시 그리면 답변이 끊겨 보여요)
       if (sessionInit && (user?.id ?? null) === (nextUser?.id ?? null)) {
         user = nextUser;
         return;
       }
       sessionInit = true;
 
-      if (busy) abortTurn();                            // 다른 계정으로 바뀌면 진행 중인 답변은 멈춰요
+      if (busy) abortTurn();
       const seq = ++sessionSeq;
       openSeq++;
       closeLogs();
+      closePkgModal();
       user = nextUser;
       allowed = false;
       const ok = user ? await checkAllowed(user) : false;
-      if (seq !== sessionSeq) return;                   // 그 사이 더 새로운 로그인 변경이 있었음
+      if (seq !== sessionSeq) return;
       allowed = ok === true;
       accessCheckFailed = ok === null;
 
@@ -2299,26 +2480,21 @@
       }
     }
 
-    // '자동 로그인' 끄기를 고른 사용자는 브라우저를 껐다 켜면 로그아웃 (로그인 화면에서 표시해 둔 탭만 예외)
     try {
       if (localStorage.getItem(AUTO_LOGIN_KEY) === '0' && sessionStorage.getItem(SESSION_ALIVE_KEY) !== '1') {
         await supabase.auth.signOut({ scope: 'local' });
       }
     } catch {}
 
-    // 구글 로그인 뒤 주소 끝에 남는 '#'(또는 토큰이 담긴 #access_token=...)을 지워요
     function cleanUrlHash() {
       try {
         const h = location.hash;
-        // 주소 끝이 빈 '#'이면 location.hash는 ''로 나오므로 href로 확인해요
         if (location.href.endsWith('#') || /access_token=|refresh_token=|provider_token=/.test(h)) {
           history.replaceState(null, '', location.pathname + location.search);
         }
       } catch {}
     }
 
-    // 로그인 처리가 끝난 뒤에 '#'가 늦게 붙는 경우가 있어서, 몇 번 더 확인해서 지워요
-    // 15초 동안 0.1초마다 감시하고, 주소가 바뀌거나 페이지가 다시 보일 때도 지워요
     {
       const hashTimer = setInterval(cleanUrlHash, 100);
       setTimeout(() => clearInterval(hashTimer), 15000);
@@ -2330,7 +2506,6 @@
     const { data: { session } } = await supabase.auth.getSession();
     cleanUrlHash();
 
-    // 로그인/회원가입 페이지를 거쳐 돌아왔으면 한 번 새로고침해요 (로그인 정보는 위에서 이미 저장됨)
     function reloadIfFromAuth() {
       try {
         if (sessionStorage.getItem(FROM_AUTH_KEY) === '1') {
@@ -2341,12 +2516,10 @@
       } catch {}
       return false;
     }
-    // 뒤로가기로 캐시된 화면이 복원될 때도 같은 처리
     window.addEventListener('pageshow', (e) => { if (e.persisted) reloadIfFromAuth(); });
-    if (reloadIfFromAuth()) await new Promise(() => {});   // 새로고침되는 동안 아래 코드는 실행하지 않아요
+    if (reloadIfFromAuth()) await new Promise(() => {});
     await applySession(session);
 
-    // 콜백 안에서 바로 supabase를 부르면 멈출 수 있어서 setTimeout으로 넘겨요
     supabase.auth.onAuthStateChange((_event, nextSession) => {
       setTimeout(() => { cleanUrlHash(); applySession(nextSession); }, 0);
     });
