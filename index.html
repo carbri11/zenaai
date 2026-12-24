@@ -611,16 +611,16 @@
     const CODE_FILE = /\.(py|js|ts|java|c|cpp|cs|sql|sh|html|css|xml|json|yaml|yml)$/i;
     const CODE_LIKE = /(^|\n)\s*(def |class |import |from \S+ import|function |const |let |var |#include|public |SELECT |<\/?[a-z][^>\n]*>)|[;{}]\s*(\n|$)/;
     const CONTINUE_PROMPT = '앞의 답변을 끊긴 부분부터 바로 이어서 작성해 줘. 이미 끝낸 내용은 반복하지 마.';
-    const CTX_FALLBACK = 4096;
+    const CTX_FALLBACK = 131072;
     const outLimit = () => Math.max(2048, ctxTokens);
-    const maxOut = () => Math.max(1024, Math.floor(ctxTokens * (thinking() ? 0.5 : 0.4)));
+    const maxOut = () => Math.max(1024, Math.floor(ctxTokens * (thinking() ? 0.3 : 0.25)));
     const SAFETY_TOKENS = 400;
-    const SUMMARIZE_AT = 0.8;
+    const SUMMARIZE_AT = 0.65;
     const TAIL_FRAC = 0.3;
     const IMG_TOKENS = 700;
     const COMPACT_DELAY_MS = 15000;
     let ctxTokens = CTX_FALLBACK;
-    const inputBudget = () => Math.max(1000, ctxTokens - maxOut() - SAFETY_TOKENS);
+    const inputBudget = () => Math.max(2000, ctxTokens - maxOut() - SAFETY_TOKENS);
     const summaryCap = () => Math.max(500, Math.min(2000, Math.floor(inputBudget() * 0.2 / 1.2)));
     const MAX_IMAGES = 2;
     const FILE_READ_LIMIT = 300000;
@@ -2081,7 +2081,7 @@
     function buildPayload(hist, dropOldestTurns = 0) {
       const baseSys = systemMsg();
       let live = liveHistory(hist);
-      if (dropOldestTurns > 0) live = live.slice(dropOldestTurns * 2);
+      // if (dropOldestTurns > 0) live = live.slice(dropOldestTurns * 2);
       const imgTok = imageTokens(live);
       const pick = (budget) => {
         const picked = [];
@@ -2497,7 +2497,6 @@
         if (server.online && server.url) {
           clearTimeout(compactTimer);
           if (compactJob) {
-            compactCtl?.abort();
             try { await compactJob; } catch {}
           }
         }
